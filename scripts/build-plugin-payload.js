@@ -93,7 +93,7 @@ function auPlist({ name, identifier, version }) {
   <key>AudioComponents</key>
   <array>
     <dict>
-      <key>name</key><string>KYROlll: SOUL</string>
+      <key>name</key><string>KYROlll SOUL</string>
       <key>description</key><string>KYROlll SOUL</string>
       <key>type</key><string>aufx</string>
       <key>subtype</key><string>Ksou</string>
