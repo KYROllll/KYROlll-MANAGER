@@ -3,7 +3,7 @@
 /**
  * Remote plug-in package smoke test.
  *
- * Serves the real KYROlll SOUL 1.4.0 macOS archive over local HTTP and points
+ * Serves the real KYROlll SOUL macOS archive over local HTTP and points
  * the catalog's primary download at it. This is the path an already-installed
  * KYROlll MANAGER uses when a new version is published in catalog.json: it
  * downloads the versioned package from the repository, verifies the checksum
@@ -24,7 +24,10 @@ const stateDir = path.join(root, 'state');
 const auDir = path.join(root, 'au');
 const vstDir = path.join(root, 'vst3');
 const catalogPath = path.join(root, 'catalog.json');
-const archive = path.join(ROOT, 'resources', 'plugins', 'kyrolll-soul-1.4.0-mac.zip');
+const pluginVersion = JSON.parse(fs.readFileSync(path.join(ROOT, 'catalog.json'), 'utf8')).plugins.find(
+  (plugin) => plugin.id === 'kyrolll-soul'
+).version;
+const archive = path.join(ROOT, 'resources', 'plugins', `kyrolll-soul-${pluginVersion}-mac.zip`);
 
 fs.rmSync(root, { recursive: true, force: true });
 for (const dir of [stateDir, auDir, vstDir]) fs.mkdirSync(dir, { recursive: true });
@@ -65,7 +68,7 @@ server.listen(0, '127.0.0.1', () => {
           {
             id: 'kyrolll-soul',
             name: 'KYROlll SOUL',
-            version: '1.4.0',
+            version: pluginVersion,
             tagline: 'Analog soul, tape-worn and alive.',
             description: 'Remote package smoke entry.',
             identifier: 'store.kyrolll.soul',
@@ -79,8 +82,8 @@ server.listen(0, '127.0.0.1', () => {
                 size: archiveBytes.length,
               },
               win: {
-                url: `${origin}/kyrolll-soul-1.4.0-win.zip`,
-                fallbackUrl: 'app://plugins/kyrolll-soul-1.4.0-win.zip',
+                url: `${origin}/kyrolll-soul-${pluginVersion}-win.zip`,
+                fallbackUrl: `app://plugins/kyrolll-soul-${pluginVersion}-win.zip`,
               },
             },
             releaseNotes: ['Remote package smoke note'],
@@ -111,7 +114,7 @@ server.listen(0, '127.0.0.1', () => {
       await catalog.init();
       await catalog.refresh();
       const plugin = catalog.findPlugin('kyrolll-soul');
-      assert(plugin?.version === '1.4.0', `Expected catalog 1.4.0, got ${plugin?.version}`);
+      assert(plugin?.version === pluginVersion, `Expected catalog ${pluginVersion}, got ${plugin?.version}`);
       assert(catalog.downloadFor(plugin)?.url === `${origin}/${archiveName}`, 'Primary download URL missing');
 
       const progress = [];
@@ -148,7 +151,10 @@ server.listen(0, '127.0.0.1', () => {
 
       const bundles = await plugins.scan();
       assert(bundles.length === 2, `Expected 2 bundles on disk, got ${bundles.length}`);
-      assert(bundles.every((bundle) => bundle.version === '1.4.0'), 'Bundles on disk are not 1.4.0');
+      assert(
+        bundles.every((bundle) => bundle.version === pluginVersion),
+        `Bundles on disk are not ${pluginVersion}`
+      );
       const state = await installedState.read();
       assert(state.plugins['kyrolll-soul']?.sourceUrl === `${origin}/${archiveName}`, 'installed.json source mismatch');
       console.log('SMOKE PLUGIN REMOTE OK');

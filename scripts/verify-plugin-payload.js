@@ -143,7 +143,18 @@ async function checkMac(plugin, archive, version) {
     }
     const plist = path.join(au, 'Contents', 'Info.plist');
     check('AU Info.plist version matches catalog', readPlistValue(plist, 'CFBundleShortVersionString') === version);
-    check('AU Info.plist registers AudioComponents', /<key>AudioComponents<\/key>/.test(fs.readFileSync(plist, 'utf8')));
+    const plistText = fs.readFileSync(plist, 'utf8');
+    check('AU Info.plist registers AudioComponents', /<key>AudioComponents<\/key>/.test(plistText));
+    // Hosts such as Logic Pro split this string at the colon: before it is the
+    // manufacturer folder, after it the plug-in entry.
+    check(
+      'AU AudioComponents name is "KYROlll: KYROlll SOUL"',
+      /<key>name<\/key><string>KYROlll: KYROlll SOUL<\/string>/.test(plistText)
+    );
+    check(
+      'AU AudioComponents description is "KYROlll SOUL"',
+      /<key>description<\/key><string>KYROlll SOUL<\/string>/.test(plistText)
+    );
     checkResources(au, 'AU', { expectPresets: true });
   }
 

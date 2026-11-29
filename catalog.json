@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "updatedAt": "2026-11-29T18:48:55Z",
+  "updatedAt": "2026-11-29T22:03:33Z",
   "channel": "stable",
   "app": {
     "name": "KYROlll MANAGER",
@@ -36,7 +36,7 @@
     {
       "id": "kyrolll-soul",
       "name": "KYROlll SOUL",
-      "version": "1.4.0",
+      "version": "1.4.1",
       "tagline": "Analog soul, tape-worn and alive.",
       "description": "A warm, breathing saturation unit built from hand-wound transformer models and worn tape heads. SOUL adds weight without smearing transients — from a whisper of glue to full-bodied drive.",
       "identifier": "store.kyrolll.soul",
@@ -45,27 +45,27 @@
         "VST3"
       ],
       "featured": true,
-      "releasedAt": "2026-11-26",
-      "size": 316811,
+      "releasedAt": "2026-11-29",
+      "size": 320679,
       "downloads": {
         "mac": {
-          "url": "https://raw.githubusercontent.com/KYROllll/KYROlll-MANAGER/main/resources/plugins/kyrolll-soul-1.4.0-mac.zip",
-          "fallbackUrl": "app://plugins/kyrolll-soul-1.4.0-mac.zip",
-          "sha256": "88edd42e2dd1c1396ce01fb51820365134ee8c97bd362daff7177c52f4bcf2d6",
-          "size": 316811
+          "url": "https://raw.githubusercontent.com/KYROllll/KYROlll-MANAGER/main/resources/plugins/kyrolll-soul-1.4.1-mac.zip",
+          "fallbackUrl": "app://plugins/kyrolll-soul-1.4.1-mac.zip",
+          "sha256": "19d27ccd0ba703e0aa8905a996e776a39a6798da8e53a0e418970cf907927a02",
+          "size": 320679
         },
         "win": {
-          "url": "https://raw.githubusercontent.com/KYROllll/KYROlll-MANAGER/main/resources/plugins/kyrolll-soul-1.4.0-win.zip",
-          "fallbackUrl": "app://plugins/kyrolll-soul-1.4.0-win.zip",
-          "sha256": "f6d5a4a0d86b4ee9b99e6788c4a00426c9d864b72bf9deb1ba6ffc9712813fb4",
+          "url": "https://raw.githubusercontent.com/KYROllll/KYROlll-MANAGER/main/resources/plugins/kyrolll-soul-1.4.1-win.zip",
+          "fallbackUrl": "app://plugins/kyrolll-soul-1.4.1-win.zip",
+          "sha256": "9bf6ce708514c389ebcaf935692fd8f29f9e2b7601d6b6bf55de74ca66ad5431",
           "size": 150824
         }
       },
       "releaseNotes": [
-        "New tape bias control with improved low-end response",
-        "48 kHz transformer/tape impulse response bundled with every format",
-        "Reduced CPU usage at 96 kHz",
-        "Fixed automation smoothing on the drive knob"
+        "Audio Unit now passes auval with zero warnings and loads in Logic Pro without the compatibility alert",
+        "Logic Pro shows the plug-in under KYROlll as KYROlll SOUL",
+        "Fixed AU out-of-place rendering, guest-buffer sizing and property-listener dispatch",
+        "48 kHz transformer/tape impulse response bundled with every format"
       ],
       "image": "../assets/kyrolll-soul-plugin.png",
       "order": 1

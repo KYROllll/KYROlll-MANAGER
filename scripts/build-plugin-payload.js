@@ -69,13 +69,28 @@ function plist({ name, identifier, version }) {
 `;
 }
 
-function auPlist({ name, identifier, version }) {
-  // AudioComponents is what makes CoreAudio register the bundle as an effect.
-  const numericVersion = version
+/**
+ * Hosts such as Logic Pro split the AudioComponents `name` at the colon to
+ * build their plug-in menu: everything before it becomes the manufacturer
+ * folder, everything after it becomes the plug-in entry. The 4-character
+ * `manufacturer` code stays `KYRO` because component codes are limited to
+ * exactly four characters and every shipped version already used it.
+ */
+const AU_MANUFACTURER_DISPLAY_NAME = 'KYROlll';
+const AU_PRODUCT_NAME = 'KYROlll SOUL';
+const AU_COMPONENT_NAME = `${AU_MANUFACTURER_DISPLAY_NAME}: ${AU_PRODUCT_NAME}`;
+
+function numericVersionOf(version) {
+  return version
     .split('.')
     .map((part) => Number.parseInt(part, 10) || 0)
     .slice(0, 3)
     .reduce((acc, part, index) => acc | (part << (16 - index * 8)), 0);
+}
+
+function auPlist({ name, identifier, version }) {
+  // AudioComponents is what makes CoreAudio register the bundle as an effect.
+  const numericVersion = numericVersionOf(version);
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -93,8 +108,8 @@ function auPlist({ name, identifier, version }) {
   <key>AudioComponents</key>
   <array>
     <dict>
-      <key>name</key><string>KYROlll SOUL</string>
-      <key>description</key><string>KYROlll SOUL</string>
+      <key>name</key><string>${AU_COMPONENT_NAME}</string>
+      <key>description</key><string>${AU_PRODUCT_NAME}</string>
       <key>type</key><string>aufx</string>
       <key>subtype</key><string>Ksou</string>
       <key>manufacturer</key><string>KYRO</string>
@@ -152,11 +167,17 @@ function writeBundleResources(contentsDir, plugin, { includePresets = true } = {
   }
 }
 
-function compileBinaries(binDir) {
+function compileBinaries(binDir, plugin) {
   fs.mkdirSync(binDir, { recursive: true });
+  const numericVersion = numericVersionOf(plugin.version);
   const targets = [
-    { name: 'KYROlll SOUL', source: 'soul_au.c', frameworks: ['-framework', 'AudioToolbox', '-framework', 'CoreFoundation'] },
-    { name: 'KYROlll SOUL VST3', source: 'soul_vst3.c', frameworks: ['-framework', 'CoreFoundation'] },
+    {
+      name: 'KYROlll SOUL',
+      source: 'soul_au.c',
+      defines: [`-DKSOUL_VERSION=0x${numericVersion.toString(16).padStart(8, '0')}`],
+      frameworks: ['-framework', 'AudioToolbox', '-framework', 'CoreFoundation'],
+    },
+    { name: 'KYROlll SOUL VST3', source: 'soul_vst3.c', defines: [], frameworks: ['-framework', 'CoreFoundation'] },
   ];
   const output = {};
   for (const target of targets) {
@@ -170,6 +191,7 @@ function compileBinaries(binDir) {
       '-mmacosx-version-min=11.0',
       '-O2',
       '-fvisibility=hidden',
+      ...target.defines,
       '-o',
       binary,
       ...target.frameworks,
@@ -388,8 +410,8 @@ function main() {
 
   const binDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kyrolll-soul-bin-'));
   try {
-    const binaries = compileBinaries(binDir);
     for (const plugin of catalog.plugins) {
+      const binaries = compileBinaries(binDir, plugin);
       const macArchive = buildMacPackage(plugin, binaries);
       const winArchive = buildWindowsPackage(plugin);
       const { mac, win } = updateCatalog(plugin, macArchive, winArchive);

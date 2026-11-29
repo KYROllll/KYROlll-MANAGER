@@ -24,6 +24,11 @@ const vstDir = path.join(root, 'vst3');
 const catalogPath = path.join(root, 'catalog.json');
 const feedPath = path.join(root, 'release-feed.json');
 const demoZip = path.join(__dirname, '..', 'resources', 'demo', 'kyrolll-soul.zip');
+/* The demo archive is the current build, so its bundle version decides the
+   fixture version this smoke run installs. */
+const pluginVersion = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'catalog.json'), 'utf8')).plugins.find(
+  (plugin) => plugin.id === 'kyrolll-soul'
+).version;
 const demoSha = crypto.createHash('sha256').update(fs.readFileSync(demoZip)).digest('hex');
 
 fs.rmSync(root, { recursive: true, force: true });
@@ -69,7 +74,7 @@ function writeCatalog(version) {
   fs.writeFileSync(catalogPath, JSON.stringify(catalog, null, 2), 'utf8');
 }
 
-writeCatalog('1.4.0');
+writeCatalog(pluginVersion);
 
 fs.writeFileSync(
   feedPath,
@@ -135,14 +140,17 @@ app.whenReady().then(async () => {
         if (p.phase === 'done') console.log(' install progress reached 100%');
       },
     });
-    assert(record.version === '1.4.0', `Expected installed 1.4.0, got ${record.version}`);
+    assert(record.version === pluginVersion, `Expected installed ${pluginVersion}, got ${record.version}`);
     assert(record.bundles.length === 2, `Expected 2 bundles, got ${record.bundles.length}`);
 
     let state = await installedState.read();
     let bundles = await plugins.scan();
     let views = plugins.buildPluginViews({ catalog: catalog.getState().catalog, state, bundles }).views;
     assert(views[0].status === 'installed', `Expected installed, got ${views[0].status}`);
-    assert(views[0].installedVersion === '1.4.0', `Expected detected 1.4.0, got ${views[0].installedVersion}`);
+    assert(
+      views[0].installedVersion === pluginVersion,
+      `Expected detected ${pluginVersion}, got ${views[0].installedVersion}`
+    );
     console.log('install + detection ok');
 
     // --- Windows-style bundle filtering ----------------------------------
@@ -161,7 +169,10 @@ app.whenReady().then(async () => {
     bundles = await plugins.scan();
     views = plugins.buildPluginViews({ catalog: catalog.getState().catalog, state, bundles }).views;
     assert(views[0].status === 'update-available', `Expected update-available, got ${views[0].status}`);
-    assert(views[0].updateFrom === '1.4.0' && views[0].updateTo === '1.5.0', 'Version delta missing');
+    assert(
+      views[0].updateFrom === pluginVersion && views[0].updateTo === '1.5.0',
+      'Version delta missing'
+    );
     assert(views[0].releaseNotes.length > 0, 'Changelog missing from update view');
     assert(views[0].platformDownload?.url, 'Platform download missing from update view');
     console.log('update detection ok', views[0].updateFrom, '→', views[0].updateTo);

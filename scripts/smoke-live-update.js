@@ -5,7 +5,7 @@
  *
  * This is the opt-in, end-to-end check: it uses the real userData
  * installed.json, the real ~/Library/Audio/Plug-Ins folders and the real
- * repository catalog (which currently offers KYROlll SOUL 1.4.0). If 1.3.0 is
+ * repository catalog (whatever version it currently offers). If 1.3.0 is
  * installed, it asserts that the app shows "UPDATE AVAILABLE", clicks Update,
  * waits for the install sheet to finish, then rescans the OS folders.
  *
@@ -24,6 +24,9 @@ const ROOT = path.join(__dirname, '..');
 const realStateDir = path.join(os.homedir(), 'Library', 'Application Support', 'KYROlll MANAGER');
 const testUserData = path.join(os.tmpdir(), `kyrolll-live-update-${process.pid}`);
 const catalogPath = path.join(ROOT, 'catalog.json');
+const catalogVersion = JSON.parse(fs.readFileSync(catalogPath, 'utf8')).plugins.find(
+  (plugin) => plugin.id === 'kyrolll-soul'
+).version;
 
 fs.rmSync(testUserData, { recursive: true, force: true });
 fs.mkdirSync(testUserData, { recursive: true });
@@ -140,16 +143,22 @@ app.on('browser-window-created', (_event, win) => {
       const soul = bundles.filter((bundle) => bundle.identifier?.startsWith('store.kyrolll.soul') || /KYROlll SOUL/.test(bundle.name));
       console.log('bundles on disk:', soul.map((bundle) => `${bundle.format}:${bundle.path}@${bundle.version}`));
       assert(soul.length === 2, `Expected AU + VST3 bundles, got ${soul.length}`);
-      assert(soul.every((bundle) => bundle.version === '1.4.0'), `Expected 1.4.0 on disk, got ${soul.map((b) => b.version)}`);
+      assert(
+        soul.every((bundle) => bundle.version === catalogVersion),
+        `Expected ${catalogVersion} on disk, got ${soul.map((b) => b.version)}`
+      );
       assert(fs.existsSync(path.join(pluginDirs.AU, 'KYROlll SOUL.component')), 'AU bundle missing from the OS folder');
       assert(fs.existsSync(path.join(pluginDirs.VST3, 'KYROlll SOUL.vst3')), 'VST3 bundle missing from the OS folder');
       assert(leftovers(pluginDirs.AU).length === 0, 'AU staging/backup leftovers found');
       assert(leftovers(pluginDirs.VST3).length === 0, 'VST3 staging/backup leftovers found');
 
       const after = await installedState.read();
-      assert(after.plugins['kyrolll-soul']?.version === '1.4.0', 'installed.json was not updated to 1.4.0');
+      assert(
+        after.plugins['kyrolll-soul']?.version === catalogVersion,
+        `installed.json was not updated to ${catalogVersion}`
+      );
       console.log('installed.json after:', after.plugins['kyrolll-soul'].version);
-      console.log('LIVE UPDATE OK: KYROlll SOUL 1.3.0 → 1.4.0 installed in the OS folders');
+      console.log(`LIVE UPDATE OK: KYROlll SOUL 1.3.0 → ${catalogVersion} installed in the OS folders`);
     } catch (err) {
       console.error('LIVE UPDATE FAIL:', err.stack || err.message);
       process.exitCode = 1;

@@ -14,7 +14,7 @@ without leaving KYROlll MANAGER.
 
 ## 1. Publish a higher plug-in version
 
-The current catalog ships **KYROlll SOUL 1.4.0**. To publish, for example,
+The current catalog ships **KYROlll SOUL 1.4.1**. To publish, for example,
 1.5.0:
 
 ```bash
@@ -70,7 +70,7 @@ used as an offline fallback when the HTTPS source is unavailable.
 npm run verify:payload       # real .component/.vst3/PE layouts, resources, versions
 npm run smoke:plugin-update  # isolated 1.3.0 → 1.4.0 install + clean uninstall
 npm run smoke:plugin-remote  # HTTP package download with byte progress
-npm run smoke:live-update    # real OS folders: 1.3.0 → 1.4.0 (opt-in)
+npm run smoke:live-update    # real OS folders: 1.3.0 → catalog version (opt-in)
 ```
 
 `smoke:live-update` uses the real
