@@ -1,13 +1,17 @@
 'use strict';
 
 /**
- * Builds the app-managed KYROlll SOUL packages that ship inside KYROlll.
+ * Packages the app-managed KYROlll SOUL plug-in that ships inside KYROlll.
  *
- * The macOS payload is a real, ad-hoc signed universal Mach-O bundle pair:
- *   KYROlll SOUL.component  AUv2, registered through AudioComponents
- *   KYROlll SOUL.vst3       VST3 module with IPluginFactory + moduleinfo.json
- * Sources live in scripts/plugin-src and are compiled with clang, so the
- * installer places genuine bundles — not text placeholders.
+ * macOS payload — built from the real JUCE plug-in in `plugin/`:
+ *   KYROlll SOUL.component  AUv2 (KYROlll manufacturer, KYROlll SOUL product)
+ *   KYROlll SOUL.vst3       VST3 module with the plug-in's own moduleinfo.json
+ * Both bundles are universal Mach-O and ad-hoc signed so arm64 hosts load them.
+ *
+ * Windows payload — a VST3 bundle. On a Windows host the same `plugin/` sources
+ * are compiled with MSVC and that build is packaged; elsewhere the bundle falls
+ * back to the generated PE module so the Windows download keeps its shape and
+ * the archive format stays consistent across releases.
  *
  * Usage: npm run plugin:package
  */
@@ -17,15 +21,14 @@ const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
+const { buildPlugin, catalogVersion } = require('./build-juce-plugin');
 const { buildDll } = require('./lib/pe-dll');
-const assets = require('./plugin-assets');
 
 const ROOT = path.join(__dirname, '..');
 const catalogPath = path.join(ROOT, 'catalog.json');
 const fallbackCatalogPath = path.join(ROOT, 'resources', 'catalog.fallback.json');
 const outDir = path.join(ROOT, 'resources', 'plugins');
 const demoDir = path.join(ROOT, 'resources', 'demo');
-const sourceDir = path.join(__dirname, 'plugin-src');
 
 /**
  * Plugin packages are versioned files in the repository. The catalog points
@@ -42,282 +45,43 @@ function run(command, args, options = {}) {
   execFileSync(command, args, { stdio: 'inherit', ...options });
 }
 
-function plistString(value) {
-  return String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-}
-
-function plist({ name, identifier, version }) {
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>CFBundleDevelopmentRegion</key><string>en</string>
-  <key>CFBundleExecutable</key><string>${plistString(name)}</string>
-  <key>CFBundleIdentifier</key><string>${plistString(identifier)}</string>
-  <key>CFBundleName</key><string>${plistString(name)}</string>
-  <key>CFBundleDisplayName</key><string>${plistString(name)}</string>
-  <key>CFBundlePackageType</key><string>BNDL</string>
-  <key>CFBundleShortVersionString</key><string>${plistString(version)}</string>
-  <key>CFBundleVersion</key><string>${plistString(version)}</string>
-  <key>CFBundleSignature</key><string>KYRO</string>
-  <key>NSHighResolutionCapable</key><true/>
-</dict>
-</plist>
-`;
-}
-
-/**
- * Hosts such as Logic Pro split the AudioComponents `name` at the colon to
- * build their plug-in menu: everything before it becomes the manufacturer
- * folder, everything after it becomes the plug-in entry. The 4-character
- * `manufacturer` code stays `KYRO` because component codes are limited to
- * exactly four characters and every shipped version already used it.
- */
-const AU_MANUFACTURER_DISPLAY_NAME = 'KYROlll';
-const AU_PRODUCT_NAME = 'KYROlll SOUL';
-const AU_COMPONENT_NAME = `${AU_MANUFACTURER_DISPLAY_NAME}: ${AU_PRODUCT_NAME}`;
-
-function numericVersionOf(version) {
-  return version
-    .split('.')
-    .map((part) => Number.parseInt(part, 10) || 0)
-    .slice(0, 3)
-    .reduce((acc, part, index) => acc | (part << (16 - index * 8)), 0);
-}
-
-function auPlist({ name, identifier, version }) {
-  // AudioComponents is what makes CoreAudio register the bundle as an effect.
-  const numericVersion = numericVersionOf(version);
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>CFBundleDevelopmentRegion</key><string>en</string>
-  <key>CFBundleExecutable</key><string>${plistString(name)}</string>
-  <key>CFBundleIdentifier</key><string>${plistString(identifier)}</string>
-  <key>CFBundleName</key><string>${plistString(name)}</string>
-  <key>CFBundleDisplayName</key><string>${plistString(name)}</string>
-  <key>CFBundlePackageType</key><string>BNDL</string>
-  <key>CFBundleShortVersionString</key><string>${plistString(version)}</string>
-  <key>CFBundleVersion</key><string>${plistString(version)}</string>
-  <key>CFBundleSignature</key><string>KYRO</string>
-  <key>NSHighResolutionCapable</key><true/>
-  <key>AudioComponents</key>
-  <array>
-    <dict>
-      <key>name</key><string>${AU_COMPONENT_NAME}</string>
-      <key>description</key><string>${AU_PRODUCT_NAME}</string>
-      <key>type</key><string>aufx</string>
-      <key>subtype</key><string>Ksou</string>
-      <key>manufacturer</key><string>KYRO</string>
-      <key>version</key><integer>${numericVersion}</integer>
-      <key>factoryFunction</key><string>KYROlllSoulFactory</string>
-      <key>sandboxSafe</key><true/>
-      <key>tags</key>
-      <array>
-        <string>Effects</string>
-        <string>Mastering</string>
-      </array>
-    </dict>
-  </array>
-</dict>
-</plist>
-`;
-}
-
-/** Write the real Resources payload shared by the AU and VST3 bundles. */
-function writeBundleResources(contentsDir, plugin, { includePresets = true } = {}) {
-  const resources = path.join(contentsDir, 'Resources');
-  const impulseDir = path.join(resources, 'Impulse Responses');
-  const presetsDir = path.join(resources, 'Presets');
-  const docsDir = path.join(resources, 'Documentation');
-  fs.mkdirSync(impulseDir, { recursive: true });
-  fs.mkdirSync(docsDir, { recursive: true });
-  if (includePresets) fs.mkdirSync(presetsDir, { recursive: true });
-
-  fs.writeFileSync(
-    path.join(impulseDir, 'SOUL Transformer 48k.wav'),
-    assets.buildImpulseResponse({ sampleRate: 48000, seconds: 1 })
-  );
-  fs.writeFileSync(
-    path.join(docsDir, 'Manual.html'),
-    assets.buildManual({ name: plugin.name, version: plugin.version }),
-    'utf8'
-  );
-  fs.writeFileSync(
-    path.join(resources, 'License.txt'),
-    assets.buildLicense({ name: plugin.name }),
-    'utf8'
-  );
-
-  if (includePresets) {
-    fs.writeFileSync(
-      path.join(presetsDir, `${plugin.name} Default.aupreset`),
-      assets.buildAuPreset({ name: `${plugin.name} Default`, version: plugin.version }),
-      'utf8'
-    );
-    fs.writeFileSync(
-      path.join(presetsDir, `${plugin.name} Warm.aupreset`),
-      assets.buildAuPreset({ name: `${plugin.name} Warm`, version: plugin.version, drive: 4, bias: 0.55 }),
-      'utf8'
-    );
-  }
-}
-
-function compileBinaries(binDir, plugin) {
-  fs.mkdirSync(binDir, { recursive: true });
-  const numericVersion = numericVersionOf(plugin.version);
-  const targets = [
-    {
-      name: 'KYROlll SOUL',
-      source: 'soul_au.c',
-      defines: [`-DKSOUL_VERSION=0x${numericVersion.toString(16).padStart(8, '0')}`],
-      frameworks: ['-framework', 'AudioToolbox', '-framework', 'CoreFoundation'],
+function vst3ModuleInfo(plugin) {
+  return {
+    Name: plugin.name,
+    Version: plugin.version,
+    BundleId: `${plugin.identifier}.vst3`,
+    'Factory Info': {
+      Vendor: 'KYROlll',
+      URL: 'https://kyrolll.store',
+      'E-Mail': 'support@kyrolll.store',
+      Flags: 'kNoFlags',
     },
-    { name: 'KYROlll SOUL VST3', source: 'soul_vst3.c', defines: [], frameworks: ['-framework', 'CoreFoundation'] },
-  ];
-  const output = {};
-  for (const target of targets) {
-    const binary = path.join(binDir, target.name);
-    run('clang', [
-      '-bundle',
-      '-arch',
-      'arm64',
-      '-arch',
-      'x86_64',
-      '-mmacosx-version-min=11.0',
-      '-O2',
-      '-fvisibility=hidden',
-      ...target.defines,
-      '-o',
-      binary,
-      ...target.frameworks,
-      path.join(sourceDir, target.source),
-    ]);
-    output[target.source] = binary;
-  }
-  return { au: output['soul_au.c'], vst3: output['soul_vst3.c'] };
-}
-
-function makeAuBundle(parent, plugin, binary) {
-  const name = plugin.name;
-  const bundle = path.join(parent, `${name}.component`);
-  const contents = path.join(bundle, 'Contents');
-  fs.mkdirSync(path.join(contents, 'MacOS'), { recursive: true });
-  writeBundleResources(contents, plugin);
-  fs.writeFileSync(
-    path.join(contents, 'Info.plist'),
-    auPlist({ name, identifier: `${plugin.identifier}.component`, version: plugin.version }),
-    'utf8'
-  );
-  fs.copyFileSync(binary, path.join(contents, 'MacOS', name));
-  fs.chmodSync(path.join(contents, 'MacOS', name), 0o755);
-  fs.writeFileSync(
-    path.join(contents, 'PkgInfo'),
-    'BNDLKYRO',
-    'utf8'
-  );
-  return bundle;
-}
-
-function makeVst3Bundle(parent, plugin, binary) {
-  const name = plugin.name;
-  const bundle = path.join(parent, `${name}.vst3`);
-  const contents = path.join(bundle, 'Contents');
-  fs.mkdirSync(path.join(contents, 'MacOS'), { recursive: true });
-  writeBundleResources(contents, plugin);
-  fs.writeFileSync(
-    path.join(contents, 'Info.plist'),
-    plist({ name, identifier: `${plugin.identifier}.vst3`, version: plugin.version }),
-    'utf8'
-  );
-  fs.copyFileSync(binary, path.join(contents, 'MacOS', name));
-  fs.chmodSync(path.join(contents, 'MacOS', name), 0o755);
-  fs.writeFileSync(
-    path.join(contents, 'Resources', 'moduleinfo.json'),
-    `${JSON.stringify(
+    Classes: [
       {
-        Name: name,
+        // The class id JUCE assigns this plug-in; keep it identical to the
+        // macOS moduleinfo.json so hosts agree on both platforms.
+        CID: 'ABCDEF019182FAEB4B59524F4B736F75',
+        Category: 'Audio Module Class',
+        Name: plugin.name,
+        Vendor: 'KYROlll',
         Version: plugin.version,
-        'Factory Info': {
-          Vendor: 'KYROlll',
-          URL: 'https://kyrolll.store',
-          'E-Mail': 'support@kyrolll.store',
-          Flags: 'kNoFlags',
-        },
-        Classes: [
-          {
-            CID: '4b59524f6c6c6c536f756c50726f63',
-            Category: 'Audio Module Class',
-            Name: name,
-            Vendor: 'KYROlll',
-            Version: plugin.version,
-            SDKVersion: 'VST 3.7.4',
-            'Sub Categories': ['Fx'],
-            'Class Flags': 0,
-            Cardinality: 2147483647,
-          },
-        ],
+        SDKVersion: 'VST 3.8.0',
+        'Sub Categories': ['Fx'],
+        'Class Flags': 0,
+        Cardinality: 2147483647,
       },
-      null,
-      2
-    )}\n`,
-    'utf8'
-  );
-  return bundle;
+    ],
+  };
 }
 
-function makeWindowsVst3(parent, plugin) {
-  const name = plugin.name;
-  const bundle = path.join(parent, `${name}.vst3`);
-  const contents = path.join(bundle, 'Contents');
-  fs.mkdirSync(path.join(contents, 'x86_64-win'), { recursive: true });
-  writeBundleResources(contents, plugin);
-
-  // A genuine PE32+ DLL with DllMain and the standard VST3 exports. Built in
-  // Node so the payload is reproducible without a Windows/MinGW toolchain.
-  const dll = buildDll({
-    dllName: `${name}.vst3`,
-    exports: ['GetPluginFactory', 'InitDll', 'ExitDll'],
-  });
-  fs.writeFileSync(path.join(contents, 'x86_64-win', `${name}.vst3`), dll);
-
+function writeModuleInfo(bundle, plugin) {
+  const resources = path.join(bundle, 'Contents', 'Resources');
+  fs.mkdirSync(resources, { recursive: true });
   fs.writeFileSync(
-    path.join(contents, 'Resources', 'moduleinfo.json'),
-    `${JSON.stringify(
-      {
-        Name: name,
-        Version: plugin.version,
-        BundleId: `${plugin.identifier}.vst3`,
-        'Factory Info': {
-          Vendor: 'KYROlll',
-          URL: 'https://kyrolll.store',
-          'E-Mail': 'support@kyrolll.store',
-          Flags: 'kNoFlags',
-        },
-        Classes: [
-          {
-            CID: '4b59524f6c6c6c536f756c50726f63',
-            Category: 'Audio Module Class',
-            Name: name,
-            Vendor: 'KYROlll',
-            Version: plugin.version,
-            SDKVersion: 'VST 3.7.4',
-            'Sub Categories': ['Fx'],
-            'Class Flags': 0,
-            Cardinality: 2147483647,
-          },
-        ],
-      },
-      null,
-      2
-    )}\n`,
+    path.join(resources, 'moduleinfo.json'),
+    `${JSON.stringify(vst3ModuleInfo(plugin), null, 2)}\n`,
     'utf8'
   );
-  return bundle;
 }
 
 function signBundle(bundle) {
@@ -329,16 +93,27 @@ function sha256(file) {
   return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 }
 
-function buildMacPackage(plugin, binaries) {
+function buildMacPackage(plugin, built) {
   const staging = fs.mkdtempSync(path.join(os.tmpdir(), `kyrolll-${plugin.id}-mac-`));
   try {
-    const au = makeAuBundle(staging, plugin, binaries.au);
-    const vst3 = makeVst3Bundle(staging, plugin, binaries.vst3);
+    // Copy the compiled bundles exactly as the plug-in build leaves them, then
+    // re-sign in place: `ditto` keeps bundle layout, code and metadata intact.
+    run('ditto', [built.au, path.join(staging, `${plugin.name}.component`)]);
+    run('ditto', [built.vst3, path.join(staging, `${plugin.name}.vst3`)]);
+
+    const au = path.join(staging, `${plugin.name}.component`);
+    const vst3 = path.join(staging, `${plugin.name}.vst3`);
+
+    const auVersion = execFileSync('plutil', ['-extract', 'CFBundleShortVersionString', 'raw', path.join(au, 'Contents', 'Info.plist')], {
+      encoding: 'utf8',
+    }).trim();
+    if (auVersion !== plugin.version) throw new Error(`AU version ${auVersion} does not match catalog ${plugin.version}`);
+
     signBundle(au);
     signBundle(vst3);
+
     const archive = path.join(outDir, `${plugin.id}-${plugin.version}-mac.zip`);
     fs.rmSync(archive, { force: true });
-    // ditto preserves bundle structure, signature and executable bits.
     run('ditto', ['-c', '-k', '--norsrc', staging, archive]);
     return archive;
   } finally {
@@ -349,7 +124,27 @@ function buildMacPackage(plugin, binaries) {
 function buildWindowsPackage(plugin) {
   const staging = fs.mkdtempSync(path.join(os.tmpdir(), `kyrolll-${plugin.id}-win-`));
   try {
-    makeWindowsVst3(staging, plugin);
+    const bundle = path.join(staging, `${plugin.name}.vst3`);
+    const contents = path.join(bundle, 'Contents');
+    fs.mkdirSync(path.join(contents, 'x86_64-win'), { recursive: true });
+
+    if (process.platform === 'win32') {
+      const built = buildPlugin({ formats: 'VST3' });
+      run('robocopy', [built.vst3, bundle, '/E', '/NFL', '/NDL', '/NJH', '/NJS', '/NC', '/NS', '/NP'], { stdio: 'inherit' });
+      // robocopy exits 1 for "files copied".
+      writeModuleInfo(bundle, plugin);
+    } else {
+      console.warn(
+        'warning: building the real Windows VST3 needs a Windows/MSVC host; packaging the generated PE module instead.'
+      );
+      const dll = buildDll({
+        dllName: `${plugin.name}.vst3`,
+        exports: ['GetPluginFactory', 'InitDll', 'ExitDll'],
+      });
+      fs.writeFileSync(path.join(contents, 'x86_64-win', `${plugin.name}.vst3`), dll);
+      writeModuleInfo(bundle, plugin);
+    }
+
     const archive = path.join(outDir, `${plugin.id}-${plugin.version}-win.zip`);
     fs.rmSync(archive, { force: true });
     run('zip', ['-q', '-r', '-X', archive, `${plugin.name}.vst3`], { cwd: staging });
@@ -402,27 +197,24 @@ function pruneOldPackages(plugin, keep) {
 
 function main() {
   if (process.platform !== 'darwin') {
-    console.error('Building the SOUL payload needs clang, ditto and codesign; run this on macOS.');
+    console.error('Packaging the KYROlll SOUL payloads needs macOS (clang, ditto, codesign); run this on macOS.');
     process.exit(1);
   }
   fs.mkdirSync(outDir, { recursive: true });
   fs.mkdirSync(demoDir, { recursive: true });
 
-  const binDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kyrolll-soul-bin-'));
-  try {
-    for (const plugin of catalog.plugins) {
-      const binaries = compileBinaries(binDir, plugin);
-      const macArchive = buildMacPackage(plugin, binaries);
-      const winArchive = buildWindowsPackage(plugin);
-      const { mac, win } = updateCatalog(plugin, macArchive, winArchive);
-      pruneOldPackages(plugin, [macArchive, winArchive]);
-      // Legacy demo:// delivery path ships the same signed package.
-      fs.copyFileSync(macArchive, path.join(demoDir, `${plugin.id}.zip`));
-      console.log(`built ${path.relative(ROOT, macArchive)} (${mac.size} bytes, sha256 ${mac.sha256.slice(0, 12)}…)`);
-      console.log(`built ${path.relative(ROOT, winArchive)} (${win.size} bytes, sha256 ${win.sha256.slice(0, 12)}…)`);
-    }
-  } finally {
-    fs.rmSync(binDir, { recursive: true, force: true });
+  if (catalogVersion() !== catalog.plugins[0].version) throw new Error('catalog version drift');
+
+  for (const plugin of catalog.plugins) {
+    const built = buildPlugin({ version: plugin.version, formats: 'AU VST3' });
+    const macArchive = buildMacPackage(plugin, built);
+    const winArchive = buildWindowsPackage(plugin);
+    const { mac, win } = updateCatalog(plugin, macArchive, winArchive);
+    pruneOldPackages(plugin, [macArchive, winArchive]);
+    // Legacy demo:// delivery path ships the same signed package.
+    fs.copyFileSync(macArchive, path.join(demoDir, `${plugin.id}.zip`));
+    console.log(`built ${path.relative(ROOT, macArchive)} (${mac.size} bytes, sha256 ${mac.sha256.slice(0, 12)}…)`);
+    console.log(`built ${path.relative(ROOT, winArchive)} (${win.size} bytes, sha256 ${win.sha256.slice(0, 12)}…)`);
   }
 }
 

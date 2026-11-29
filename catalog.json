@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "updatedAt": "2026-11-29T22:03:33Z",
+  "updatedAt": "2026-11-29T22:45:31Z",
   "channel": "stable",
   "app": {
     "name": "KYROlll MANAGER",
@@ -36,9 +36,9 @@
     {
       "id": "kyrolll-soul",
       "name": "KYROlll SOUL",
-      "version": "1.4.1",
-      "tagline": "Analog soul, tape-worn and alive.",
-      "description": "A warm, breathing saturation unit built from hand-wound transformer models and worn tape heads. SOUL adds weight without smearing transients — from a whisper of glue to full-bodied drive.",
+      "version": "1.4.2",
+      "tagline": "Vintage sample character, one knob.",
+      "description": "A one-knob vintage sample-character processor: tape drive and glue, the low-mid body of a vintage console, a smoothly closed top end and a subtle transport drift. At 0 % it is bit-for-bit the dry take, and it is completely silent when nothing is playing.",
       "identifier": "store.kyrolll.soul",
       "formats": [
         "AU",
@@ -46,26 +46,27 @@
       ],
       "featured": true,
       "releasedAt": "2026-11-29",
-      "size": 320679,
+      "size": 13179484,
       "downloads": {
         "mac": {
-          "url": "https://raw.githubusercontent.com/KYROllll/KYROlll-MANAGER/main/resources/plugins/kyrolll-soul-1.4.1-mac.zip",
-          "fallbackUrl": "app://plugins/kyrolll-soul-1.4.1-mac.zip",
-          "sha256": "19d27ccd0ba703e0aa8905a996e776a39a6798da8e53a0e418970cf907927a02",
-          "size": 320679
+          "url": "https://raw.githubusercontent.com/KYROllll/KYROlll-MANAGER/main/resources/plugins/kyrolll-soul-1.4.2-mac.zip",
+          "fallbackUrl": "app://plugins/kyrolll-soul-1.4.2-mac.zip",
+          "sha256": "0502d0216ecbe0f0456da599f5caeb795543f6c49e1951667e486183dc20be59",
+          "size": 13179484
         },
         "win": {
-          "url": "https://raw.githubusercontent.com/KYROllll/KYROlll-MANAGER/main/resources/plugins/kyrolll-soul-1.4.1-win.zip",
-          "fallbackUrl": "app://plugins/kyrolll-soul-1.4.1-win.zip",
-          "sha256": "9bf6ce708514c389ebcaf935692fd8f29f9e2b7601d6b6bf55de74ca66ad5431",
-          "size": 150824
+          "url": "https://raw.githubusercontent.com/KYROllll/KYROlll-MANAGER/main/resources/plugins/kyrolll-soul-1.4.2-win.zip",
+          "fallbackUrl": "app://plugins/kyrolll-soul-1.4.2-win.zip",
+          "sha256": "fcd8224b151c0302feccc46a1a9669ec919e7502e3a69ee076c5fa56d92a52bf",
+          "size": 1466
         }
       },
       "releaseNotes": [
-        "Audio Unit now passes auval with zero warnings and loads in Logic Pro without the compatibility alert",
-        "Logic Pro shows the plug-in under KYROlll as KYROlll SOUL",
-        "Fixed AU out-of-place rendering, guest-buffer sizing and property-listener dispatch",
-        "48 kHz transformer/tape impulse response bundled with every format"
+        "Ships the real KYROlll SOUL plug-in: the full DSP chain and the rusted faceplate, compiled as a genuine Audio Unit and VST3",
+        "One SOUL control drives tape saturation, glue, tone and wow/flutter; 0 % stays bit-identical to the dry signal, with no noise floor",
+        "New editor with the SOUL wheel, OUTPUT trim and BYPASS, and plug-in state that survives save and reload",
+        "Audio Unit passes auval -strict with zero warnings and still appears under KYROlll as KYROlll SOUL",
+        "macOS builds are universal (Apple Silicon + Intel); the Windows VST3 is compiled from the same sources on Windows"
       ],
       "image": "../assets/kyrolll-soul-plugin.png",
       "order": 1

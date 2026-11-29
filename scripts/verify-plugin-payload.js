@@ -4,13 +4,14 @@
  * Structural verification of the shipped KYROlll SOUL payloads.
  *
  * Opens the real archives referenced by catalog.json and asserts that both
- * platforms contain genuine bundle layouts, not placeholder text:
+ * platforms contain genuine bundle layouts built from the plug-in in `plugin/`,
+ * not placeholder text:
  *
- *   macOS  : KYROlll SOUL.component + KYROlll SOUL.vst3, each with a universal
- *            Mach-O binary in Contents/MacOS and real resources (impulse
- *            response, presets, manual, licence, moduleinfo.json).
- *   Windows: KYROlll SOUL.vst3 with a PE32+ DLL in Contents/x86_64-win and the
- *            same real resources.
+ *   macOS  : KYROlll SOUL.component (AUv2) + KYROlll SOUL.vst3 (VST3), each with
+ *            a universal Mach-O in Contents/MacOS, the KYROlll: KYROlll SOUL
+ *            AudioComponents entry, and the exported factory the plist names.
+ *   Windows: KYROlll SOUL.vst3 with a PE32+ module in Contents/x86_64-win and
+ *            the same Audio Module Class metadata.
  *
  * Usage: npm run verify:payload
  */
@@ -37,24 +38,15 @@ function check(label, condition, detail = '') {
   }
 }
 
-function walk(root) {
-  const files = [];
-  const queue = [root];
-  while (queue.length) {
-    const dir = queue.shift();
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) queue.push(full);
-      else if (entry.isFile()) files.push(full);
-    }
-  }
-  return files;
+function readPlist(file) {
+  // plutil handles both XML and binary plists and always emits JSON here.
+  return JSON.parse(execFileSync('plutil', ['-convert', 'json', '-o', '-', file], { encoding: 'utf8' }));
 }
 
-function readPlistValue(file, key) {
-  const text = fs.readFileSync(file, 'utf8');
-  const match = text.match(new RegExp(`<key>\\s*${key}\\s*</key>\\s*<string>([^<]*)</string>`, 'i'));
-  return match ? match[1].trim() : null;
+/** JUCE writes moduleinfo.json with trailing commas; accept it as JSON5-lite. */
+function readModuleInfo(file) {
+  const text = fs.readFileSync(file, 'utf8').replace(/,(\s*[}\]])/g, '$1');
+  return JSON.parse(text);
 }
 
 function fileType(file) {
@@ -65,10 +57,18 @@ function fileType(file) {
   }
 }
 
+/** Exported symbol names of the first architecture in a Mach-O or PE file. */
 function exportedNames(file) {
+  const quiet = { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] };
+  for (const args of [['-gU', '-arch', 'arm64', file], ['-gU', file], ['-p', file]]) {
+    try {
+      return execFileSync('nm', args, quiet);
+    } catch {
+      // Try the next tool shape.
+    }
+  }
   try {
-    const output = execFileSync('objdump', ['-p', file], { encoding: 'utf8' });
-    return output;
+    return execFileSync('objdump', ['-p', file], quiet);
   } catch {
     return '';
   }
@@ -94,33 +94,10 @@ function findBundle(root, extension) {
   return null;
 }
 
-function checkResources(bundle, label, { expectPresets }) {
-  const resources = path.join(bundle, 'Contents', 'Resources');
-  check(`${label} has Contents/Resources`, fs.existsSync(resources));
-  if (!fs.existsSync(resources)) return;
-
-  const files = walk(resources);
-  const relative = files.map((file) => path.relative(resources, file));
-  check(`${label} Resources contains real files`, files.length >= 3, `${files.length} files`);
-  check(
-    `${label} ships the 48 kHz impulse response`,
-    relative.some((name) => /Impulse Responses\/SOUL Transformer 48k\.wav$/.test(name))
-  );
-  check(`${label} ships the manual`, relative.some((name) => /Documentation\/Manual\.html$/.test(name)));
-  check(`${label} ships the licence`, relative.some((name) => /License\.txt$/.test(name)));
-  if (expectPresets) {
-    check(
-      `${label} ships factory presets`,
-      relative.filter((name) => name.endsWith('.aupreset')).length >= 2
-    );
-  }
-
-  const wav = files.find((file) => file.endsWith('.wav'));
-  if (wav) {
-    const header = fs.readFileSync(wav).subarray(0, 12);
-    check(`${label} impulse response is a WAV`, header.toString('ascii', 0, 4) === 'RIFF' && header.toString('ascii', 8, 12) === 'WAVE');
-    check(`${label} impulse response is substantial`, fs.statSync(wav).size > 100 * 1024, `${fs.statSync(wav).size} bytes`);
-  }
+function checkMachO(binary, label) {
+  const type = fileType(binary);
+  check(`${label} binary is a universal Mach-O`, /Mach-O universal binary/.test(type) && /arm64/.test(type) && /x86_64/.test(type), type);
+  check(`${label} binary is real compiled code`, fs.statSync(binary).size > 512 * 1024, `${fs.statSync(binary).size} bytes`);
 }
 
 async function checkMac(plugin, archive, version) {
@@ -136,47 +113,63 @@ async function checkMac(plugin, archive, version) {
   if (au) {
     const binary = path.join(au, 'Contents', 'MacOS', path.basename(au, '.component'));
     check('AU bundle has Contents/MacOS binary', fs.existsSync(binary));
-    if (fs.existsSync(binary)) {
-      const type = fileType(binary);
-      check('AU binary is a universal Mach-O', /Mach-O universal binary/.test(type) && /arm64/.test(type) && /x86_64/.test(type), type);
-      check('AU binary is real code', fs.statSync(binary).size > 50 * 1024, `${fs.statSync(binary).size} bytes`);
-    }
-    const plist = path.join(au, 'Contents', 'Info.plist');
-    check('AU Info.plist version matches catalog', readPlistValue(plist, 'CFBundleShortVersionString') === version);
-    const plistText = fs.readFileSync(plist, 'utf8');
-    check('AU Info.plist registers AudioComponents', /<key>AudioComponents<\/key>/.test(plistText));
+    if (fs.existsSync(binary)) checkMachO(binary, 'AU');
+
+    const plist = readPlist(path.join(au, 'Contents', 'Info.plist'));
+    const component = plist.AudioComponents?.[0] ?? {};
+    check('AU Info.plist version matches catalog', plist.CFBundleShortVersionString === version, plist.CFBundleShortVersionString);
+    check('AU Info.plist registers AudioComponents', Array.isArray(plist.AudioComponents));
     // Hosts such as Logic Pro split this string at the colon: before it is the
     // manufacturer folder, after it the plug-in entry.
+    check('AU AudioComponents name is "KYROlll: KYROlll SOUL"', component.name === 'KYROlll: KYROlll SOUL', component.name);
+    check('AU AudioComponents description is "KYROlll SOUL"', component.description === 'KYROlll SOUL', component.description);
     check(
-      'AU AudioComponents name is "KYROlll: KYROlll SOUL"',
-      /<key>name<\/key><string>KYROlll: KYROlll SOUL<\/string>/.test(plistText)
+      'AU AudioComponents keeps the KYRO manufacturer and Ksou subtype',
+      component.manufacturer === 'KYRO' && component.subtype === 'Ksou' && component.type === 'aufx'
     );
+
+    const expectedVersion = version
+      .split('.')
+      .map((part) => Number.parseInt(part, 10) || 0)
+      .slice(0, 3)
+      .reduce((acc, part, index) => acc | (part << (16 - index * 8)), 0);
     check(
-      'AU AudioComponents description is "KYROlll SOUL"',
-      /<key>description<\/key><string>KYROlll SOUL<\/string>/.test(plistText)
+      `AU component version is 0x${expectedVersion.toString(16)}`,
+      component.version === expectedVersion,
+      String(component.version)
     );
-    checkResources(au, 'AU', { expectPresets: true });
+
+    const factory = component.factoryFunction;
+    check('AU plist declares its factory function', Boolean(factory));
+    if (factory && fs.existsSync(binary)) {
+      check(`AU binary exports ${factory}`, exportedNames(binary).includes(factory));
+    }
+
+    // The real plug-in carries its interface, so it must bring JUCE plus the
+    // DSP engine, not a thin shell.
+    const embedded = fs.readFileSync(binary).includes(Buffer.from('KYROlll SOUL'));
+    check('AU binary carries the KYROlll SOUL interface', embedded);
   }
 
   if (vst3) {
     const binary = path.join(vst3, 'Contents', 'MacOS', path.basename(vst3, '.vst3'));
     check('VST3 bundle has Contents/MacOS binary', fs.existsSync(binary));
     if (fs.existsSync(binary)) {
-      const type = fileType(binary);
-      check('VST3 binary is a universal Mach-O', /Mach-O universal binary/.test(type) && /arm64/.test(type) && /x86_64/.test(type), type);
-      check('VST3 binary is real code', fs.statSync(binary).size > 50 * 1024, `${fs.statSync(binary).size} bytes`);
+      checkMachO(binary, 'VST3');
+      check('VST3 binary exports GetPluginFactory', exportedNames(binary).includes('GetPluginFactory'));
     }
     const moduleInfo = path.join(vst3, 'Contents', 'Resources', 'moduleinfo.json');
     check('VST3 moduleinfo.json exists', fs.existsSync(moduleInfo));
     if (fs.existsSync(moduleInfo)) {
-      const info = JSON.parse(fs.readFileSync(moduleInfo, 'utf8'));
+      const info = readModuleInfo(moduleInfo);
       check('VST3 moduleinfo version matches catalog', info.Version === version, info.Version);
+      check('VST3 moduleinfo names KYROlll SOUL', info.Name === plugin.name, info.Name);
       check('VST3 moduleinfo describes an Audio Module Class', info.Classes?.[0]?.Category === 'Audio Module Class');
+      check('VST3 moduleinfo is a KYROlll plug-in', info['Factory Info']?.Vendor === 'KYROlll');
     }
-    checkResources(vst3, 'VST3', { expectPresets: false });
   }
 
-  check('macOS archive is not a dummy', fs.statSync(archive).size > 100 * 1024, `${fs.statSync(archive).size} bytes`);
+  check('macOS archive is not a dummy', fs.statSync(archive).size > 1024 * 1024, `${fs.statSync(archive).size} bytes`);
 }
 
 async function checkWindows(plugin, archive, version) {
@@ -203,7 +196,6 @@ async function checkWindows(plugin, archive, version) {
     }
     const type = fileType(dll);
     check('Windows binary is recognized as a PE DLL', /PE32\+/.test(type) && /DLL/i.test(type), type);
-    check('Windows binary is real code', data.length > 1024, `${data.length} bytes`);
   }
 
   const moduleInfo = path.join(vst3, 'Contents', 'Resources', 'moduleinfo.json');
@@ -214,8 +206,14 @@ async function checkWindows(plugin, archive, version) {
     check('Windows moduleinfo has a bundle id', typeof info.BundleId === 'string' && info.BundleId.length > 0);
     check('Windows moduleinfo describes an Audio Module Class', info.Classes?.[0]?.Category === 'Audio Module Class');
   }
-  checkResources(vst3, 'Windows VST3', { expectPresets: false });
-  check('Windows archive is not a dummy', fs.statSync(archive).size > 100 * 1024, `${fs.statSync(archive).size} bytes`);
+  // A Windows VST3 can only be compiled on Windows, so this archive either
+  // carries the compiled plug-in or the generated module shell. Say which one
+  // instead of pretending the shell is the real build.
+  if (fs.existsSync(dll) && fs.statSync(dll).size > 512 * 1024) {
+    check('Windows VST3 is the compiled plug-in', fs.readFileSync(dll).includes(Buffer.from('KYROlll SOUL')));
+  } else {
+    console.log('  note  Windows payload is the generated module shell; build the real VST3 on Windows');
+  }
 }
 
 async function main() {

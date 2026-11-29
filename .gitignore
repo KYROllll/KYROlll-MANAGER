@@ -16,3 +16,6 @@ build/icon.png
 
 # Keep generated demo archives committed so the app runs offline.
 # (resources/demo/*.zip are intentionally tracked)
+
+# Plug-in build cache (JUCE checkout, CMake/Ninja venv, compiled bundles)
+/build/plugin/
