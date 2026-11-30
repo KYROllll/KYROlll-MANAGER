@@ -33,18 +33,70 @@ git push origin main
    the processor and faceplate in `plugin/src/plugin` + `plugin/src/ui`) as a
    universal AU + VST3 and packages them as
    `resources/plugins/kyrolll-soul-1.5.0-mac.zip`,
-3. packages the Windows VST3 bundle as
-   `resources/plugins/kyrolll-soul-1.5.0-win.zip`,
-4. refreshes each download's `size` and `sha256`,
-5. points `url` at the versioned package on `raw.githubusercontent.com` and
+3. refreshes the macOS download's `size` and `sha256`,
+4. points `url` at the versioned package on `raw.githubusercontent.com` and
    keeps `fallbackUrl` at the copy bundled inside the app,
-6. refreshes `resources/demo/kyrolll-soul.zip` for offline installs.
+5. refreshes `resources/demo/kyrolll-soul.zip` for offline installs.
 
-The plug-in build needs macOS with the Command Line Tools. CMake and Ninja are
-installed into `build/plugin/tools` when they are missing, and JUCE 8.0.15 is
-cloned into `build/plugin/JUCE` (or reuse a checkout with
+A new version has no Windows archive yet, so `downloads.win` stays absent and
+the manager shows the plug-in as unavailable on Windows. Run the
+[Windows VST3 workflow](#3-build-the-windows-vst3-github-actions) after pushing;
+it compiles the MSVC build, adds `resources/plugins/kyrolll-soul-1.5.0-win.zip`
+and writes the Windows `url`, `size` and `sha256` — no placeholders.
+
+The plug-in build needs macOS with the Command Line Tools (AU + VST3). CMake and
+Ninja are installed into `build/plugin/tools` when they are missing, and JUCE
+8.0.15 is cloned into `build/plugin/JUCE` (or reuse a checkout with
 `KYRO_SOUL_JUCE_PATH=/path/to/JUCE`). The separate DSP suite runs with
 `node scripts/build-juce-plugin.js --test`.
+
+---
+
+## 3. Build the Windows VST3 (GitHub Actions)
+
+`.github/workflows/build-windows-vst3.yml` is the only place a Windows plug-in
+binary is produced: JUCE 8 has no MinGW support and the VST3 must be linked
+against the MSVC runtime, so it cannot be cross-compiled from macOS.
+
+What the workflow does on `windows-latest`:
+
+1. enters the x64 MSVC developer environment, installs CMake and Ninja and
+   caches the pinned JUCE 8.0.15 checkout,
+2. runs `node scripts/build-juce-plugin.js --test` (VST3 x64 + the DSP suite),
+3. runs `node scripts/build-plugin-payload.js --windows`, which compiles the
+   bundle into `resources/plugins/kyrolll-soul-<version>-win.zip` and prints the
+   exact size and SHA-256 (also written to `build/plugin/windows-payload.json`),
+4. runs `npm run verify:payload`, which parses the PE32+ module and its export
+   table (`GetPluginFactory`, `InitDll`, `ExitDll`) and rejects any stub,
+5. uploads `kyrolll-soul-<version>-win` as a workflow artifact and writes the
+   size/checksum to the run summary,
+6. with **Publish** on, commits the archive plus the updated `catalog.json`,
+   `resources/catalog.fallback.json` to `main`,
+7. optionally attaches the archive to an existing release tag.
+
+To publish a Windows build: **Actions → Build Windows VST3 → Run workflow**.
+`publish` and `build_manager` default to on; leave `release_tag` empty unless
+the release already exists. The job also builds the KYROlll MANAGER NSIS
+installer (`npm run dist:win`) and uploads it as
+`kyrolll-manager-windows-installer` for release attachment.
+
+```bash
+# Same flow by hand, from an x64 Developer PowerShell on Windows:
+node scripts/build-juce-plugin.js --test
+node scripts/build-plugin-payload.js --windows
+node scripts/verify-plugin-payload.js
+```
+
+### The Windows manager
+
+`npm run dist:win` builds the x64 NSIS installer
+(`release/KYROlll-MANAGER-Setup-<version>.exe`). Plug-ins go to the standard
+machine-wide VST3 folder, `C:\Program Files\Common Files\VST3` (or
+`%KYROLLL_VST3_DIR%`), which needs administrator rights; `package.json` sets
+`win.requestedExecutionLevel` to `highestAvailable` so an admin account can
+write there. On Windows the manager only offers formats the platform can load
+(VST3) and reports a plug-in as unavailable when the catalog has no Windows
+archive for that version.
 
 ### What the user sees
 
@@ -176,19 +228,21 @@ Logic Pro shows a **KYROlll** folder containing **KYROlll SOUL**. The
 4-character codes (`KYRO`, `Ksou`) never change, so existing sessions,
 the Logic scan cache and `auval -v aufx Ksou KYRO` keep working.
 
-Windows (`kyrolll-soul-<version>-win.zip`):
+Windows (`kyrolll-soul-<version>-win.zip`), produced by the workflow or by
+`npm run plugin:package` on a Windows host:
 
 ```
-KYROlll SOUL.vst3/Contents/x86_64-win/KYROlll SOUL.vst3     PE32+ module
+KYROlll SOUL.vst3/Contents/x86_64-win/KYROlll SOUL.vst3     compiled PE32+ x64 module
   exports: GetPluginFactory, InitDll, ExitDll
-KYROlll SOUL.vst3/Contents/Resources/moduleinfo.json
+KYROlll SOUL.vst3/Contents/Resources/moduleinfo.json        written by the plug-in build
 ```
 
-JUCE 8 has no MinGW path, so the Windows module can only be compiled with MSVC
-on Windows. `npm run plugin:package` compiles and packages the real Windows
-VST3 when it runs on a Windows host; on macOS it emits the module shell and
-prints a warning, which `npm run verify:payload` reports as a note. Check the
-archive size after a Windows build: the compiled VST3 is several megabytes.
+The compiled module is several megabytes. `npm run verify:payload` reads the PE
+headers and export directory itself, so the same checks run on macOS and
+Windows, and a tiny module shell fails the build. When no Windows archive exists
+for the catalog version, the catalog has no `downloads.win` entry and the
+verifier states that the payload is not published yet instead of accepting a
+stand-in.
 
 `npm run verify:payload` checks the PE header and exports, both Mach-O
 architectures, the AU component codes and version, the exported AU factory and

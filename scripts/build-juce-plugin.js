@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Builds the real KYROlll SOUL plug-in (AU + VST3) from `plugin/`.
+ * Builds the real KYROlll SOUL plug-in from `plugin/`.
  *
  * The sources under plugin/ are the actual JUCE 8 plug-in: the JUCE-free DSP
  * engine in plugin/src/core, the AudioProcessor and faceplate in
@@ -9,13 +9,17 @@
  * script only drives the build, so the bytes that ship are compiled from that
  * source tree and nothing else.
  *
- * Requirements: macOS with the Command Line Tools, CMake 3.22+ and Ninja. When
- * either tool is missing the script installs a private copy under
- * build/plugin/tools, and it clones the pinned JUCE release into
- * build/plugin/JUCE unless KYRO_SOUL_JUCE_PATH points at a checkout.
+ * macOS   : AU + VST3, universal (arm64 + x86_64) via clang.
+ * Windows : VST3 x64 via MSVC (run it from a Developer Command Prompt, or let
+ *           the build-windows-vst3 workflow set MSVC up).
+ *
+ * Requirements: CMake 3.22+ and Ninja. When either tool is missing the script
+ * installs a private copy under build/plugin/tools, and it clones the pinned
+ * JUCE release into build/plugin/JUCE unless KYRO_SOUL_JUCE_PATH points at a
+ * checkout.
  *
  * Usage:
- *   node scripts/build-juce-plugin.js            # AU + VST3 for catalog.json's version
+ *   node scripts/build-juce-plugin.js            # platform formats for catalog.json's version
  *   node scripts/build-juce-plugin.js --test     # also run the DSP suite
  */
 
@@ -29,7 +33,13 @@ const BUILD_ROOT = path.join(ROOT, 'build', 'plugin');
 const CMAKE_BUILD_DIR = path.join(BUILD_ROOT, 'cmake');
 const TOOLS_DIR = path.join(BUILD_ROOT, 'tools');
 const JUCE_TAG = '8.0.15';
-const ARCHITECTURES = process.env.KYROLLL_PLUGIN_ARCHS || 'arm64;x86_64';
+const IS_WINDOWS = process.platform === 'win32';
+const IS_MAC = process.platform === 'darwin';
+const DEFAULT_FORMATS = IS_WINDOWS ? 'VST3' : IS_MAC ? 'AU VST3' : null;
+const ARCHITECTURES = process.env.KYROLLL_PLUGIN_ARCHS || (IS_WINDOWS ? 'x64' : 'arm64;x86_64');
+// CMake/Ninja land in bin/ on Unix and Scripts/ on Windows.
+const TOOLS_BIN = path.join(TOOLS_DIR, IS_WINDOWS ? 'Scripts' : 'bin');
+const TOOL_SUFFIX = IS_WINDOWS ? '.exe' : '';
 
 const AU_NAME = 'KYROlll: KYROlll SOUL';
 const AU_DESCRIPTION = 'KYROlll SOUL';
@@ -62,15 +72,15 @@ function resolveTool(name, envVar) {
     return explicit;
   }
 
-  const local = path.join(TOOLS_DIR, 'bin', name);
+  const local = path.join(TOOLS_BIN, name + TOOL_SUFFIX);
   if (fs.existsSync(local)) return local;
 
   if (hasCommand(name)) return name;
 
   console.log(`${name} is not installed; creating a private toolchain in build/plugin/tools…`);
-  const python = process.env.PYTHON || 'python3';
+  const python = process.env.PYTHON || (IS_WINDOWS ? 'python' : 'python3');
   if (!fs.existsSync(TOOLS_DIR)) run(python, ['-m', 'venv', TOOLS_DIR]);
-  run(path.join(TOOLS_DIR, 'bin', 'pip'), ['install', '--quiet', '--disable-pip-version-check', 'cmake', 'ninja']);
+  run(path.join(TOOLS_BIN, 'pip' + TOOL_SUFFIX), ['install', '--quiet', '--disable-pip-version-check', 'cmake', 'ninja']);
   if (!fs.existsSync(local)) throw new Error(`Could not install ${name} into ${path.relative(ROOT, TOOLS_DIR)}`);
   return local;
 }
@@ -109,9 +119,12 @@ function stampAuNaming(auBundle) {
 /**
  * Configure + build the plug-in. Returns the artefact paths.
  */
-function buildPlugin({ version = catalogVersion(), formats = 'AU VST3', archs = ARCHITECTURES } = {}) {
-  if (process.platform !== 'darwin') {
-    throw new Error('The AU/VST3 plug-in build needs macOS; build the Windows VST3 on a Windows host.');
+function buildPlugin({ version = catalogVersion(), formats = DEFAULT_FORMATS, archs = ARCHITECTURES } = {}) {
+  if (!DEFAULT_FORMATS) {
+    throw new Error('The plug-in builds on macOS (AU + VST3) or Windows (VST3); this host is neither.');
+  }
+  if (IS_WINDOWS && formats.includes('AU')) {
+    throw new Error('Audio Units only exist on macOS; ask for VST3 on Windows.');
   }
 
   const cmake = resolveTool('cmake', 'CMAKE');
@@ -148,8 +161,9 @@ function buildPlugin({ version = catalogVersion(), formats = 'AU VST3', archs = 
     'Ninja',
     '-DCMAKE_MAKE_PROGRAM=' + ninja,
     '-DCMAKE_BUILD_TYPE=Release',
-    '-DCMAKE_OSX_ARCHITECTURES=' + archs,
-    '-DCMAKE_OSX_DEPLOYMENT_TARGET=12.0',
+    // Ninja takes the target architecture from the MSVC environment (the
+    // workflow enters an x64 developer shell), so Windows needs no arch flag.
+    ...(IS_MAC ? ['-DCMAKE_OSX_ARCHITECTURES=' + archs, '-DCMAKE_OSX_DEPLOYMENT_TARGET=12.0'] : []),
     '-DKYRO_SOUL_VERSION=' + version,
     '-DKYRO_SOUL_JUCE_PATH=' + juce,
     '-DKYRO_SOUL_FORMATS=' + formats,
@@ -166,6 +180,7 @@ function buildPlugin({ version = catalogVersion(), formats = 'AU VST3', archs = 
   console.log('Building…');
   run(cmake, ['--build', CMAKE_BUILD_DIR, '--target', ...wanted, '--parallel']);
 
+  // Ninja is a single-config generator, so artefacts land in Release/.
   const releaseDir = path.join(CMAKE_BUILD_DIR, 'KyroSoul_artefacts', 'Release');
   const au = path.join(releaseDir, 'AU', 'KYROlll SOUL.component');
   const vst3 = path.join(releaseDir, 'VST3', 'KYROlll SOUL.vst3');
@@ -186,6 +201,22 @@ function buildPlugin({ version = catalogVersion(), formats = 'AU VST3', archs = 
 
 /** Compile and run the dependency-free DSP suite straight from plugin/tests. */
 function runDspTests() {
+  // MSVC has no usable bare-compiler invocation from a plain shell, so on
+  // Windows the suite runs through the CMake target instead.
+  if (IS_WINDOWS) {
+    const cmake = resolveTool('cmake', 'CMAKE');
+    run(cmake, ['--build', CMAKE_BUILD_DIR, '--target', 'SoulEngineTests', '--parallel']);
+    const candidates = [
+      path.join(CMAKE_BUILD_DIR, 'SoulEngineTests.exe'),
+      path.join(CMAKE_BUILD_DIR, 'Release', 'SoulEngineTests.exe'),
+    ];
+    const binary = candidates.find((file) => fs.existsSync(file));
+    if (!binary) throw new Error(`DSP test binary missing (looked in ${candidates.join(', ')})`);
+    const output = capture(binary, []);
+    console.log(output.split('\r\n').slice(-3).join('\n'));
+    return output;
+  }
+
   const cxx = process.env.CXX || 'clang++';
   const binary = path.join(BUILD_ROOT, 'soul-engine-tests');
   fs.mkdirSync(BUILD_ROOT, { recursive: true });
@@ -207,8 +238,8 @@ function runDspTests() {
 function main() {
   const test = process.argv.includes('--test');
   const built = buildPlugin();
-  console.log(`\nAU   ${path.relative(ROOT, built.au)}`);
-  console.log(`VST3 ${path.relative(ROOT, built.vst3)}`);
+  if (built.au) console.log(`\nAU   ${path.relative(ROOT, built.au)}`);
+  if (built.vst3) console.log(`\nVST3 ${path.relative(ROOT, built.vst3)}`);
   if (test) runDspTests();
 }
 

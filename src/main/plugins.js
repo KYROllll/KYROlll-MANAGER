@@ -39,6 +39,11 @@ function readModuleInfoValue(info, key) {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
 
+/** JUCE writes moduleinfo.json with trailing commas, so parse it leniently. */
+function parseModuleInfo(text) {
+  return JSON.parse(String(text).replace(/,(\s*[}\]])/g, '$1'));
+}
+
 async function inspectBundle(bundlePath) {
   const name = path.basename(bundlePath);
   const extension = path.extname(name).toLowerCase();
@@ -59,13 +64,26 @@ async function inspectBundle(bundlePath) {
   }
 
   if (!version || !identifier) {
-    try {
-      const moduleInfo = JSON.parse(await fs.readFile(path.join(bundlePath, 'Contents', 'moduleinfo.json'), 'utf8'));
-      version = version || readModuleInfoValue(moduleInfo, 'Version') || readModuleInfoValue(moduleInfo, 'version');
-      identifier = identifier || readModuleInfoValue(moduleInfo, 'BundleId') || readModuleInfoValue(moduleInfo, 'cid');
-      displayName = readModuleInfoValue(moduleInfo, 'Name') || displayName;
-    } catch {
-      // Bundle without readable metadata is still a real installation.
+    // JUCE puts moduleinfo.json under Contents/Resources on both platforms;
+    // Contents/moduleinfo.json is kept for bundles that place it at the root.
+    for (const relative of [
+      path.join('Contents', 'Resources', 'moduleinfo.json'),
+      path.join('Contents', 'moduleinfo.json'),
+    ]) {
+      try {
+        const moduleInfo = parseModuleInfo(await fs.readFile(path.join(bundlePath, relative), 'utf8'));
+        version = version || readModuleInfoValue(moduleInfo, 'Version') || readModuleInfoValue(moduleInfo, 'version');
+        identifier =
+          identifier ||
+          readModuleInfoValue(moduleInfo, 'BundleId') ||
+          readModuleInfoValue(moduleInfo, 'cid') ||
+          readModuleInfoValue(moduleInfo.Classes?.[0], 'CID');
+        displayName = readModuleInfoValue(moduleInfo, 'Name') || displayName;
+        break;
+      } catch {
+        // Try the other location; a bundle without readable metadata is still
+        // a real installation.
+      }
     }
   }
 

@@ -1,0 +1,166 @@
+name: Build Windows VST3
+
+# Compiles the real KYROlll SOUL VST3 for Windows x64 from `plugin/` with MSVC
+# + CMake + Ninja, packages it as resources/plugins/kyrolll-soul-<version>-win.zip,
+# verifies the bundle, and records the exact size and SHA-256. With `publish`
+# enabled the archive and the catalog metadata are committed to main, which is
+# what the manager's Windows download resolves.
+#
+# The macOS AU/VST3 payload is built on macOS by `npm run plugin:package`; this
+# workflow is the only place a Windows plug-in binary is produced.
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Commit the Windows archive and catalog checksums to main
+        type: boolean
+        default: true
+      release_tag:
+        description: Optional release tag to attach the archive to (must already exist)
+        type: string
+        required: false
+      build_manager:
+        description: Also build the KYROlll MANAGER Windows installer
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-vst3-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-vst3:
+    name: KYROlll SOUL VST3 (x86_64)
+    runs-on: windows-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Enter the x64 MSVC developer environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      # The runner image already ships both; this only fills a gap if it does
+      # not, and prints the versions the build will use.
+      - name: Ensure CMake and Ninja
+        shell: pwsh
+        run: |
+          foreach ($tool in @('cmake', 'ninja')) {
+            if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
+              python -m pip install --quiet --disable-pip-version-check $tool
+            }
+          }
+          cmake --version
+          ninja --version
+
+      - name: Cache the pinned JUCE checkout
+        uses: actions/cache@v4
+        with:
+          path: build/plugin/JUCE
+          key: juce-8.0.15-${{ runner.os }}
+
+      - name: Build KYROlll SOUL and run the DSP suite
+        run: node scripts/build-juce-plugin.js --test
+
+      - name: Package the Windows VST3 payload
+        id: package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          node scripts/build-plugin-payload.js --windows
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $report = Get-Content build/plugin/windows-payload.json -Raw | ConvertFrom-Json
+          $size = [int64]$report.win.size
+          $sha = [string]$report.win.sha256
+          $archive = [string]$report.win.file
+          "size=$size" >> $env:GITHUB_OUTPUT
+          "sha256=$sha" >> $env:GITHUB_OUTPUT
+          "archive=$archive" >> $env:GITHUB_OUTPUT
+          "version=$($report.version)" >> $env:GITHUB_OUTPUT
+          $summary = @(
+            "### KYROlll SOUL $($report.version) — Windows VST3",
+            "",
+            "- Archive: $archive",
+            "- Size: $size bytes",
+            "- SHA-256: $sha"
+          )
+          $summary | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+
+      - name: Verify the packaged plug-in
+        run: node scripts/verify-plugin-payload.js
+
+      - name: Upload the Windows archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: kyrolll-soul-${{ steps.package.outputs.version }}-win
+          path: ${{ steps.package.outputs.archive }}
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish the archive and catalog metadata
+        if: ${{ inputs.publish }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add catalog.json resources/catalog.fallback.json resources/plugins
+          if git diff --cached --quiet; then
+            echo "Windows payload already published; nothing to commit."
+            exit 0
+          fi
+          git commit -m "Publish the KYROlll SOUL ${{ steps.package.outputs.version }} Windows VST3 (${{ steps.package.outputs.size }} bytes, sha256 ${{ steps.package.outputs.sha256 }})."
+          git pull --rebase origin main
+          git push origin HEAD:main
+
+      - name: Attach the archive to a release
+        if: ${{ inputs.release_tag != '' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ inputs.release_tag }}" \
+            "${{ steps.package.outputs.archive }}" \
+            --clobber
+
+  windows-manager:
+    name: KYROlll MANAGER installer (NSIS x64)
+    needs: windows-vst3
+    if: ${{ inputs.build_manager }}
+    runs-on: windows-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check the build configuration
+        run: npm run verify:build
+
+      - name: Build the NSIS installer
+        run: npm run dist:win
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: kyrolll-manager-windows-installer
+          path: release/*.exe
+          if-no-files-found: error
+          retention-days: 30

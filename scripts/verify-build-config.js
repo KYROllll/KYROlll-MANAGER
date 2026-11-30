@@ -37,6 +37,9 @@ check('mac artifact names include architecture', String(build.mac?.artifactName 
 check('mac script builds arm64 and x64', /--arm64/.test(pkg.scripts?.['dist:mac'] || '') && /--x64/.test(pkg.scripts?.['dist:mac'] || ''));
 check('Windows target is NSIS only', Array.isArray(build.win?.target) && build.win.target.length === 1 && build.win.target[0].target === 'nsis');
 check('Windows targets publish x64', build.win?.target?.every((t) => !t.arch || t.arch.includes('x64')));
+// The plug-in goes into the machine-wide VST3 folder, so the manager asks for
+// elevated rights when the account has them instead of failing on EPERM.
+check('Windows app requests elevated rights', build.win?.requestedExecutionLevel === 'highestAvailable', build.win?.requestedExecutionLevel);
 check(
   'no app ZIP targets are configured',
   !(build.mac?.target || []).includes('zip') && !(build.win?.target || []).some((t) => t.target === 'zip')
@@ -136,7 +139,14 @@ check(
     Object.keys(normalized.app?.downloads || {}).length === 3
 );
 check('plugin has macOS app-managed package', Boolean(normalized.plugins[0].downloads.mac?.url));
-check('plugin has Windows app-managed package', Boolean(normalized.plugins[0].downloads.win?.url));
+// Windows is only exposed once the MSVC build exists; until then the catalog
+// must not clone the macOS archive onto Windows or ship a module shell.
+const fallbackWin = normalized.plugins[0].downloads.win;
+if (fallbackWin) {
+  check('fallback Windows package is a compiled archive', Number(fallbackWin.size) > 1024 * 1024, String(fallbackWin.size));
+} else {
+  check('fallback catalog does not clone the macOS package onto Windows', raw.plugins[0].crossPlatform === false);
+}
 check(
   'fallback plug-in downloads keep a bundled package fallback',
   Object.values(normalized.plugins[0].downloads || {}).every((download) => download.fallbackUrl?.startsWith('app://plugins/'))
@@ -172,7 +182,18 @@ check(
   /x64/i.test(catalog.appDownloadFor(appDownloads, 'darwin', 'x64')?.url || '')
 );
 check('KYROlll SOUL is in repository catalog', plugin?.id === 'kyrolll-soul');
-check('SOUL has macOS + Windows app-managed packages', Boolean(plugin?.downloads.mac?.url) && Boolean(plugin?.downloads.win?.url));
+const repositoryWin = plugin?.downloads.win;
+check(
+  'SOUL Windows download, when present, is a compiled package',
+  !repositoryWin || Number(repositoryWin.size) > 1024 * 1024,
+  String(repositoryWin?.size)
+);
+const windowsWorkflowPath = path.join(ROOT, '.github', 'workflows', 'build-windows-vst3.yml');
+const windowsWorkflow = fs.existsSync(windowsWorkflowPath) ? fs.readFileSync(windowsWorkflowPath, 'utf8') : '';
+check('Windows VST3 workflow exists', Boolean(windowsWorkflow));
+check('Windows VST3 workflow runs on windows-latest', /runs-on:\s*windows-latest/.test(windowsWorkflow));
+check('Windows VST3 workflow builds the VST3 payload', /build-plugin-payload\.js/.test(windowsWorkflow));
+check('Windows VST3 workflow uploads the archive artifact', /actions\/upload-artifact/.test(windowsWorkflow));
 const repositoryPackageRoot =
   'https://raw.githubusercontent.com/KYROllll/KYROlll-MANAGER/main/resources/plugins/';
 check(

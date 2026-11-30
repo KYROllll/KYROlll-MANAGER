@@ -49,7 +49,11 @@ Next steps:
   2. git add catalog.json resources/catalog.fallback.json resources/plugins resources/demo
   3. git commit -m "Publish KYROlll SOUL ${version}"
   4. git push origin main
+  5. Actions → "Build Windows VST3" → Run workflow, so the MSVC build adds the
+     Windows archive, size and SHA-256 to the catalog (macOS has no Windows
+     compiler and never fabricates one).
 
 Installed apps see the new version on their next catalog refresh and update
-the AU/VST3 bundles in the OS plug-in folders in place.
+the AU/VST3 bundles in the OS plug-in folders in place. Windows users only see
+an install button once step 5 has published the compiled VST3.
 `);

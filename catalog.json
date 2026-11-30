@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "updatedAt": "2026-11-29T22:45:31Z",
+  "updatedAt": "2026-11-29T23:57:33Z",
   "channel": "stable",
   "app": {
     "name": "KYROlll MANAGER",
@@ -53,12 +53,6 @@
           "fallbackUrl": "app://plugins/kyrolll-soul-1.4.2-mac.zip",
           "sha256": "0502d0216ecbe0f0456da599f5caeb795543f6c49e1951667e486183dc20be59",
           "size": 13179484
-        },
-        "win": {
-          "url": "https://raw.githubusercontent.com/KYROllll/KYROlll-MANAGER/main/resources/plugins/kyrolll-soul-1.4.2-win.zip",
-          "fallbackUrl": "app://plugins/kyrolll-soul-1.4.2-win.zip",
-          "sha256": "fcd8224b151c0302feccc46a1a9669ec919e7502e3a69ee076c5fa56d92a52bf",
-          "size": 1466
         }
       },
       "releaseNotes": [
@@ -66,10 +60,11 @@
         "One SOUL control drives tape saturation, glue, tone and wow/flutter; 0 % stays bit-identical to the dry signal, with no noise floor",
         "New editor with the SOUL wheel, OUTPUT trim and BYPASS, and plug-in state that survives save and reload",
         "Audio Unit passes auval -strict with zero warnings and still appears under KYROlll as KYROlll SOUL",
-        "macOS builds are universal (Apple Silicon + Intel); the Windows VST3 is compiled from the same sources on Windows"
+        "macOS builds are universal (Apple Silicon + Intel); the Windows VST3 is compiled from the same sources by the Windows build workflow"
       ],
       "image": "../assets/kyrolll-soul-plugin.png",
-      "order": 1
+      "order": 1,
+      "crossPlatform": false
     }
   ]
 }

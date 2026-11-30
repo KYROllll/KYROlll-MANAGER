@@ -37,6 +37,7 @@ Both commands fetch JUCE 8.0.15 into `build/plugin/JUCE` on first use (or set
 `KYRO_SOUL_JUCE_PATH`) and install CMake/Ninja into `build/plugin/tools` when
 they are not on the PATH.
 
-The Windows VST3 is compiled from these same sources with MSVC on Windows;
-`npm run plugin:package` packages it there. A macOS host cannot produce a
-Windows binary.
+The Windows VST3 is compiled from these same sources with MSVC on Windows:
+`.github/workflows/build-windows-vst3.yml` builds it on `windows-latest`, and
+`npm run plugin:package` packages it on a Windows host. A macOS host cannot
+produce a Windows binary, so the repository never ships a placeholder one.

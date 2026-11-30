@@ -8,12 +8,15 @@
  *   KYROlll SOUL.vst3       VST3 module with the plug-in's own moduleinfo.json
  * Both bundles are universal Mach-O and ad-hoc signed so arm64 hosts load them.
  *
- * Windows payload — a VST3 bundle. On a Windows host the same `plugin/` sources
- * are compiled with MSVC and that build is packaged; elsewhere the bundle falls
- * back to the generated PE module so the Windows download keeps its shape and
- * the archive format stays consistent across releases.
+ * Windows payload — the same `plugin/` sources compiled with MSVC into a VST3
+ * bundle for x86_64, produced on Windows (locally or by the
+ * build-windows-vst3 workflow). There is no stand-in binary: if the Windows
+ * archive for the catalog version is missing, the Windows download is left out
+ * of the catalog entirely instead of shipping a module shell.
  *
- * Usage: npm run plugin:package
+ * Usage:
+ *   npm run plugin:package           # package the payloads this host can build
+ *   node scripts/build-plugin-payload.js --windows   # on Windows, VST3 only
  */
 
 const fs = require('node:fs');
@@ -22,13 +25,19 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const { buildPlugin, catalogVersion } = require('./build-juce-plugin');
-const { buildDll } = require('./lib/pe-dll');
 
 const ROOT = path.join(__dirname, '..');
 const catalogPath = path.join(ROOT, 'catalog.json');
 const fallbackCatalogPath = path.join(ROOT, 'resources', 'catalog.fallback.json');
 const outDir = path.join(ROOT, 'resources', 'plugins');
 const demoDir = path.join(ROOT, 'resources', 'demo');
+const reportPath = path.join(ROOT, 'build', 'plugin', 'windows-payload.json');
+
+const IS_WINDOWS = process.platform === 'win32';
+const IS_MAC = process.platform === 'darwin';
+
+/** A compiled JUCE VST3 is several megabytes; anything this small is a stub. */
+const MIN_COMPILED_VST3_BYTES = 1024 * 1024;
 
 /**
  * Plugin packages are versioned files in the repository. The catalog points
@@ -112,6 +121,7 @@ function buildMacPackage(plugin, built) {
     signBundle(au);
     signBundle(vst3);
 
+    fs.mkdirSync(outDir, { recursive: true });
     const archive = path.join(outDir, `${plugin.id}-${plugin.version}-mac.zip`);
     fs.rmSync(archive, { force: true });
     run('ditto', ['-c', '-k', '--norsrc', staging, archive]);
@@ -121,63 +131,81 @@ function buildMacPackage(plugin, built) {
   }
 }
 
+/** Zip a staged folder on Windows without adding any third-party dependency. */
+function zipDirectory(staging, archive, entryName) {
+  fs.rmSync(archive, { force: true });
+  const quote = (value) => `'${String(value).replace(/'/g, "''")}'`;
+  const script = [
+    `Compress-Archive -Path ${quote(path.join(staging, entryName))}`,
+    `-DestinationPath ${quote(archive)}`,
+    '-CompressionLevel Optimal',
+    '-Force',
+  ].join(' ');
+  execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', script], { stdio: 'inherit' });
+}
+
 function buildWindowsPackage(plugin) {
+  if (!IS_WINDOWS) {
+    throw new Error('The Windows VST3 can only be compiled on Windows; run this there or use the build-windows-vst3 workflow.');
+  }
+
+  const built = buildPlugin({ version: plugin.version, formats: 'VST3' });
   const staging = fs.mkdtempSync(path.join(os.tmpdir(), `kyrolll-${plugin.id}-win-`));
   try {
     const bundle = path.join(staging, `${plugin.name}.vst3`);
-    const contents = path.join(bundle, 'Contents');
-    fs.mkdirSync(path.join(contents, 'x86_64-win'), { recursive: true });
-
-    if (process.platform === 'win32') {
-      const built = buildPlugin({ formats: 'VST3' });
-      run('robocopy', [built.vst3, bundle, '/E', '/NFL', '/NDL', '/NJH', '/NJS', '/NC', '/NS', '/NP'], { stdio: 'inherit' });
-      // robocopy exits 1 for "files copied".
-      writeModuleInfo(bundle, plugin);
-    } else {
-      console.warn(
-        'warning: building the real Windows VST3 needs a Windows/MSVC host; packaging the generated PE module instead.'
-      );
-      const dll = buildDll({
-        dllName: `${plugin.name}.vst3`,
-        exports: ['GetPluginFactory', 'InitDll', 'ExitDll'],
-      });
-      fs.writeFileSync(path.join(contents, 'x86_64-win', `${plugin.name}.vst3`), dll);
+    fs.cpSync(built.vst3, bundle, { recursive: true });
+    // Prefer JUCE's own moduleinfo (real class id and SDK version); fall back to
+    // the catalog metadata only when the build omitted it.
+    if (!fs.existsSync(path.join(bundle, 'Contents', 'Resources', 'moduleinfo.json'))) {
       writeModuleInfo(bundle, plugin);
     }
 
+    fs.mkdirSync(outDir, { recursive: true });
     const archive = path.join(outDir, `${plugin.id}-${plugin.version}-win.zip`);
-    fs.rmSync(archive, { force: true });
-    run('zip', ['-q', '-r', '-X', archive, `${plugin.name}.vst3`], { cwd: staging });
+    zipDirectory(staging, archive, `${plugin.name}.vst3`);
     return archive;
   } finally {
     fs.rmSync(staging, { recursive: true, force: true });
   }
 }
 
-function updateCatalog(plugin, macArchive, winArchive) {
-  const macName = path.basename(macArchive);
-  const winName = path.basename(winArchive);
-  const mac = {
-    url: `${REPOSITORY_RAW_BASE}${macName}`,
-    fallbackUrl: `app://plugins/${macName}`,
-    sha256: sha256(macArchive),
-    size: fs.statSync(macArchive).size,
+/** The Windows archive this repository already carries, if it is a real build. */
+function existingWindowsPackage(plugin) {
+  const archive = path.join(outDir, `${plugin.id}-${plugin.version}-win.zip`);
+  if (!fs.existsSync(archive)) return null;
+  if (fs.statSync(archive).size < MIN_COMPILED_VST3_BYTES) return null;
+  return archive;
+}
+
+function downloadEntry(archive) {
+  const name = path.basename(archive);
+  return {
+    url: `${REPOSITORY_RAW_BASE}${name}`,
+    fallbackUrl: `app://plugins/${name}`,
+    sha256: sha256(archive),
+    size: fs.statSync(archive).size,
   };
-  const win = {
-    url: `${REPOSITORY_RAW_BASE}${winName}`,
-    fallbackUrl: `app://plugins/${winName}`,
-    sha256: sha256(winArchive),
-    size: fs.statSync(winArchive).size,
-  };
+}
+
+/**
+ * Write the catalog downloads for the payloads that actually exist. A platform
+ * without a compiled archive gets no download at all, so the manager shows the
+ * plug-in as unavailable instead of installing a stub.
+ */
+function updateCatalog(plugin, archives) {
+  const downloads = {};
+  if (archives.mac) downloads.mac = downloadEntry(archives.mac);
+  if (archives.win) downloads.win = downloadEntry(archives.win);
+
   for (const file of [catalogPath, fallbackCatalogPath]) {
     const data = JSON.parse(fs.readFileSync(file, 'utf8'));
     const entry = data.plugins.find((item) => item.id === plugin.id);
-    entry.downloads = { ...entry.downloads, mac, win };
-    entry.size = mac.size;
+    entry.downloads = downloads;
+    if (downloads.mac) entry.size = downloads.mac.size;
     data.updatedAt = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
     fs.writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
   }
-  return { mac, win };
+  return downloads;
 }
 
 /**
@@ -185,7 +213,7 @@ function updateCatalog(plugin, macArchive, winArchive) {
  * version the catalog points at. Git history keeps the previous builds.
  */
 function pruneOldPackages(plugin, keep) {
-  const keepNames = new Set(keep.map((file) => path.basename(file)));
+  const keepNames = new Set(keep.filter(Boolean).map((file) => path.basename(file)));
   for (const name of fs.readdirSync(outDir)) {
     if (!name.startsWith(`${plugin.id}-`)) continue;
     if (!/-(mac|win)\.zip$/.test(name)) continue;
@@ -196,8 +224,12 @@ function pruneOldPackages(plugin, keep) {
 }
 
 function main() {
-  if (process.platform !== 'darwin') {
-    console.error('Packaging the KYROlll SOUL payloads needs macOS (clang, ditto, codesign); run this on macOS.');
+  if (process.argv.includes('--windows') && !IS_WINDOWS) {
+    console.error('--windows packages the MSVC VST3 build and only runs on Windows; use the build-windows-vst3 workflow.');
+    process.exit(1);
+  }
+  if (!IS_MAC && !IS_WINDOWS) {
+    console.error('The KYROlll SOUL payloads build on macOS (AU + VST3) or Windows (VST3).');
     process.exit(1);
   }
   fs.mkdirSync(outDir, { recursive: true });
@@ -206,16 +238,48 @@ function main() {
   if (catalogVersion() !== catalog.plugins[0].version) throw new Error('catalog version drift');
 
   for (const plugin of catalog.plugins) {
-    const built = buildPlugin({ version: plugin.version, formats: 'AU VST3' });
-    const macArchive = buildMacPackage(plugin, built);
-    const winArchive = buildWindowsPackage(plugin);
-    const { mac, win } = updateCatalog(plugin, macArchive, winArchive);
-    pruneOldPackages(plugin, [macArchive, winArchive]);
-    // Legacy demo:// delivery path ships the same signed package.
-    fs.copyFileSync(macArchive, path.join(demoDir, `${plugin.id}.zip`));
-    console.log(`built ${path.relative(ROOT, macArchive)} (${mac.size} bytes, sha256 ${mac.sha256.slice(0, 12)}…)`);
-    console.log(`built ${path.relative(ROOT, winArchive)} (${win.size} bytes, sha256 ${win.sha256.slice(0, 12)}…)`);
+    const archives = { mac: null, win: null };
+
+    if (IS_MAC) {
+      const built = buildPlugin({ version: plugin.version, formats: 'AU VST3' });
+      archives.mac = buildMacPackage(plugin, built);
+      // A Windows archive published earlier for this exact version is reused
+      // untouched; packaging on macOS never invents one.
+      archives.win = existingWindowsPackage(plugin);
+      if (!archives.win) {
+        console.warn(
+          'warning: no compiled Windows VST3 for this version; its download stays out of the catalog until build-windows-vst3 publishes it.'
+        );
+      }
+      // Legacy demo:// delivery path ships the same signed package.
+      fs.copyFileSync(archives.mac, path.join(demoDir, `${plugin.id}.zip`));
+    } else {
+      archives.win = buildWindowsPackage(plugin);
+      const macArchive = path.join(outDir, `${plugin.id}-${plugin.version}-mac.zip`);
+      archives.mac = fs.existsSync(macArchive) ? macArchive : null;
+      if (!archives.mac) console.warn('warning: no macOS archive in resources/plugins; the catalog will not list one.');
+    }
+
+    const downloads = updateCatalog(plugin, archives);
+    pruneOldPackages(plugin, [archives.mac, archives.win]);
+
+    const summary = { version: plugin.version, mac: null, win: null };
+    if (archives.mac) summary.mac = printPayload('mac', archives.mac, downloads.mac);
+    if (archives.win) summary.win = printPayload('win', archives.win, downloads.win);
+
+    if (IS_WINDOWS) {
+      fs.mkdirSync(path.dirname(reportPath), { recursive: true });
+      fs.writeFileSync(reportPath, `${JSON.stringify(summary, null, 2)}\n`, 'utf8');
+    }
   }
+}
+
+function printPayload(platform, archive, download) {
+  const size = download ? download.size : fs.statSync(archive).size;
+  const digest = download ? download.sha256 : sha256(archive);
+  console.log(`built ${path.relative(ROOT, archive)} (${size} bytes, sha256 ${digest})`);
+  console.log(`${platform} ${JSON.stringify({ size, sha256: digest })}`);
+  return { file: path.relative(ROOT, archive), size, sha256: digest };
 }
 
 main();

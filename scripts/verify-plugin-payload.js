@@ -10,8 +10,16 @@
  *   macOS  : KYROlll SOUL.component (AUv2) + KYROlll SOUL.vst3 (VST3), each with
  *            a universal Mach-O in Contents/MacOS, the KYROlll: KYROlll SOUL
  *            AudioComponents entry, and the exported factory the plist names.
- *   Windows: KYROlll SOUL.vst3 with a PE32+ module in Contents/x86_64-win and
- *            the same Audio Module Class metadata.
+ *   Windows: KYROlll SOUL.vst3 with a compiled PE32+ x64 module in
+ *            Contents/x86_64-win that exports GetPluginFactory. A module shell
+ *            fails this check: the Windows download is only published once the
+ *            real MSVC build exists.
+ *
+ * Platform payloads are checked on every host. The macOS bundle internals need
+ * macOS tools (plutil, file) and are skipped elsewhere; the Windows PE checks
+ * read the binary directly, so they also run on macOS. A catalog entry with no
+ * download at all is reported as not-yet-published and must leave no archive
+ * behind.
  *
  * Usage: npm run verify:payload
  */
@@ -21,8 +29,14 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const extractZip = require('extract-zip');
+const { readPE } = require('./lib/pe');
 
 const ROOT = path.join(__dirname, '..');
+const IS_MAC = process.platform === 'darwin';
+
+/** A compiled JUCE VST3 is several megabytes; a module shell is under 2 KB. */
+const MIN_COMPILED_VST3_BYTES = 512 * 1024;
+const outDir = path.join(ROOT, 'resources', 'plugins');
 const catalogPath = path.join(ROOT, 'catalog.json');
 const fallbackPath = path.join(ROOT, 'resources', 'catalog.fallback.json');
 const tempRoot = path.join(os.tmpdir(), `kyrolll-payload-verify-${process.pid}`);
@@ -184,36 +198,52 @@ async function checkWindows(plugin, archive, version) {
   const dll = path.join(vst3, 'Contents', 'x86_64-win', `${plugin.name}.vst3`);
   check('Windows bundle has Contents/x86_64-win binary', fs.existsSync(dll));
   if (fs.existsSync(dll)) {
-    const data = fs.readFileSync(dll);
-    check('Windows binary starts with MZ', data.toString('ascii', 0, 2) === 'MZ');
-    const peOffset = data.readUInt32LE(0x3c);
-    check('Windows binary has a PE signature', data.toString('binary', peOffset, peOffset + 4) === 'PE\0\0');
-    check('Windows binary is PE32+ x86-64', data.readUInt16LE(peOffset + 4) === 0x8664 && data.readUInt16LE(peOffset + 24) === 0x20b);
-    check('Windows binary declares DLL characteristics', (data.readUInt16LE(peOffset + 4 + 18) & 0x2000) !== 0);
-    const exportsText = exportedNames(dll);
-    for (const name of ['GetPluginFactory', 'InitDll', 'ExitDll']) {
-      check(`Windows binary exports ${name}`, exportsText.includes(name) || data.includes(Buffer.from(name)));
+    let pe = null;
+    try {
+      pe = readPE(dll);
+      check('Windows binary is a PE image', true);
+    } catch (err) {
+      check('Windows binary is a PE image', false, err.message);
     }
+    if (pe) {
+      check('Windows binary is x86-64', pe.machine === 0x8664, `0x${pe.machine.toString(16)}`);
+      check('Windows binary is PE32+', pe.pe32Plus);
+      check('Windows binary declares DLL characteristics', pe.isDll);
+      for (const name of ['GetPluginFactory', 'InitDll', 'ExitDll']) {
+        check(`Windows binary exports ${name}`, pe.exports.includes(name));
+      }
+    }
+    const size = fs.statSync(dll).size;
+    check(
+      'Windows VST3 is the compiled plug-in',
+      size > MIN_COMPILED_VST3_BYTES,
+      `${size} bytes${size > MIN_COMPILED_VST3_BYTES ? '' : ' — module shell, build it on Windows'}`
+    );
     const type = fileType(dll);
-    check('Windows binary is recognized as a PE DLL', /PE32\+/.test(type) && /DLL/i.test(type), type);
+    if (type) check('Windows binary is recognized as a PE DLL', /PE32\+/.test(type) && /DLL/i.test(type), type);
   }
 
   const moduleInfo = path.join(vst3, 'Contents', 'Resources', 'moduleinfo.json');
   check('Windows moduleinfo.json exists', fs.existsSync(moduleInfo));
   if (fs.existsSync(moduleInfo)) {
-    const info = JSON.parse(fs.readFileSync(moduleInfo, 'utf8'));
+    const info = readModuleInfo(moduleInfo);
     check('Windows moduleinfo version matches catalog', info.Version === version, info.Version);
-    check('Windows moduleinfo has a bundle id', typeof info.BundleId === 'string' && info.BundleId.length > 0);
+    check('Windows moduleinfo names KYROlll SOUL', info.Name === plugin.name, info.Name);
+    // JUCE writes the class id but no BundleId; accept either as the identity.
+    check(
+      'Windows moduleinfo carries a plug-in identity',
+      (typeof info.BundleId === 'string' && info.BundleId.length > 0) ||
+        (typeof info.Classes?.[0]?.CID === 'string' && info.Classes[0].CID.length > 0)
+    );
     check('Windows moduleinfo describes an Audio Module Class', info.Classes?.[0]?.Category === 'Audio Module Class');
   }
-  // A Windows VST3 can only be compiled on Windows, so this archive either
-  // carries the compiled plug-in or the generated module shell. Say which one
-  // instead of pretending the shell is the real build.
-  if (fs.existsSync(dll) && fs.statSync(dll).size > 512 * 1024) {
-    check('Windows VST3 is the compiled plug-in', fs.readFileSync(dll).includes(Buffer.from('KYROlll SOUL')));
-  } else {
-    console.log('  note  Windows payload is the generated module shell; build the real VST3 on Windows');
-  }
+
+  // The manager's Windows scanner reads this exact layout, so prove it can see
+  // the shipped bundle and its version.
+  const { scan } = require('../src/main/plugins');
+  const found = await scan({ VST3: path.dirname(vst3) }, 'win32');
+  const detected = found.find((bundle) => bundle.name === path.basename(vst3));
+  check('Windows bundle is detected with its version', detected?.version === version, detected?.version);
 }
 
 async function main() {
@@ -235,17 +265,29 @@ async function main() {
       ['win', 'Windows'],
     ]) {
       const download = plugin.downloads?.[platform];
-      check(`${label} catalog download exists`, Boolean(download?.url));
-      check(`${label} download has a checksum`, Boolean(download?.sha256));
-      check(`${label} download has an app-managed fallback`, download?.fallbackUrl?.startsWith('app://plugins/'));
-      const archive = path.join(ROOT, 'resources', 'plugins', path.basename(download?.fallbackUrl || download?.url || ''));
+      if (!download) {
+        // Publishing the Windows VST3 is a Windows build. Until that archive
+        // exists there must be no download and no stub sitting in the repo.
+        const stray = path.join(outDir, `${plugin.id}-${plugin.version}-${platform}.zip`);
+        check(`no ${label} archive is bundled without a catalog download`, !fs.existsSync(stray), stray);
+        console.log(`  note  ${label} payload for ${plugin.version} is not published yet`);
+        continue;
+      }
+
+      check(`${label} download has a checksum`, Boolean(download.sha256));
+      check(`${label} download has an app-managed fallback`, download.fallbackUrl?.startsWith('app://plugins/'));
+      const archive = path.join(outDir, path.basename(download.fallbackUrl || download.url || ''));
       check(`${label} archive is bundled`, fs.existsSync(archive), archive);
       if (!fs.existsSync(archive)) continue;
       check(`${label} archive size matches catalog`, fs.statSync(archive).size === download.size);
       check(`${label} archive filename matches catalog version`, path.basename(archive).includes(plugin.version));
 
-      if (platform === 'mac') await checkMac(plugin, archive, plugin.version);
-      else await checkWindows(plugin, archive, plugin.version);
+      if (platform === 'mac') {
+        if (IS_MAC) await checkMac(plugin, archive, plugin.version);
+        else console.log('  note  macOS bundle internals are only inspected on macOS');
+      } else {
+        await checkWindows(plugin, archive, plugin.version);
+      }
     }
   } finally {
     fs.rmSync(tempRoot, { recursive: true, force: true });
