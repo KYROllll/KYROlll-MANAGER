@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "updatedAt": "2026-11-29T23:57:33Z",
+  "updatedAt": "2026-11-30T01:34:59Z",
   "channel": "stable",
   "app": {
     "name": "KYROlll MANAGER",
@@ -53,6 +53,12 @@
           "fallbackUrl": "app://plugins/kyrolll-soul-1.4.2-mac.zip",
           "sha256": "0502d0216ecbe0f0456da599f5caeb795543f6c49e1951667e486183dc20be59",
           "size": 13179484
+        },
+        "win": {
+          "url": "https://raw.githubusercontent.com/KYROllll/KYROlll-MANAGER/main/resources/plugins/kyrolll-soul-1.4.2-win.zip",
+          "fallbackUrl": "app://plugins/kyrolll-soul-1.4.2-win.zip",
+          "sha256": "8ef02ebb5d5fd7191b586197bef68fe5803d455774c650e8f4612f1c05a14326",
+          "size": 1639563
         }
       },
       "releaseNotes": [
