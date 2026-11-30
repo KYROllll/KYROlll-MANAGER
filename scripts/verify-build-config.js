@@ -45,7 +45,18 @@ check(
   !(build.mac?.target || []).includes('zip') && !(build.win?.target || []).some((t) => t.target === 'zip')
 );
 check('nsis allows install directory choice', build.nsis?.allowToChangeInstallationDirectory === true);
-check('icon exists', fs.existsSync(path.join(ROOT, build.mac?.icon || 'build/icon.png')));
+// Both the DMG and the NSIS installer take their icon from the repository, so
+// the PNG has to be tracked (not just generated on a developer machine).
+const macIconPath = path.join(ROOT, build.mac?.icon || 'build/icon.png');
+const winIconPath = path.join(ROOT, build.win?.icon || 'build/icon.png');
+check('icon exists', fs.existsSync(macIconPath), build.mac?.icon || 'build/icon.png');
+check('Windows icon exists', fs.existsSync(winIconPath), build.win?.icon || 'build/icon.png');
+const iconPng = fs.existsSync(macIconPath) ? readPng(macIconPath) : null;
+check(
+  'icon is at least 256x256',
+  Boolean(iconPng) && iconPng.width >= 256 && iconPng.height >= 256,
+  iconPng && `${iconPng.width}x${iconPng.height}`
+);
 check('DMG background configured', Boolean(build.dmg?.background));
 check(
   'DMG background file exists',

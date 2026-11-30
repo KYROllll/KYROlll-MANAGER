@@ -3,7 +3,8 @@ node_modules/
 
 # Build artifacts
 release/
-build/icon.png
+# build/icon.png is a tracked source asset: electron-builder needs it for the
+# macOS and Windows icons, so a fresh clone and CI must have it too.
 
 # Test / smoke artifacts
 /tmp/
