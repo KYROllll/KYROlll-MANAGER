@@ -44,6 +44,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: npm
+
+      # verify-plugin-payload.js opens the archives with extract-zip, which is a
+      # package dependency; the job needs node_modules before it runs.
+      - name: Install dependencies
+        run: npm ci
 
       - name: Enter the x64 MSVC developer environment
         uses: ilammy/msvc-dev-cmd@v1
