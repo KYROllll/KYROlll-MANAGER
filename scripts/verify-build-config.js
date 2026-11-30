@@ -37,6 +37,10 @@ check('mac artifact names include architecture', String(build.mac?.artifactName 
 check('mac script builds arm64 and x64', /--arm64/.test(pkg.scripts?.['dist:mac'] || '') && /--x64/.test(pkg.scripts?.['dist:mac'] || ''));
 check('Windows target is NSIS only', Array.isArray(build.win?.target) && build.win.target.length === 1 && build.win.target[0].target === 'nsis');
 check('Windows targets publish x64', build.win?.target?.every((t) => !t.arch || t.arch.includes('x64')));
+// CI sets GITHUB_ACTIONS, which makes electron-builder default to a GitHub
+// release publish and demand GH_TOKEN. The installer is uploaded as a workflow
+// artifact instead, so the script must opt out of publishing explicitly.
+check('Windows build does not publish implicitly', /--publish\s+never\b/.test(pkg.scripts?.['dist:win'] || ''), pkg.scripts?.['dist:win']);
 // The plug-in goes into the machine-wide VST3 folder, so the manager asks for
 // elevated rights when the account has them instead of failing on EPERM.
 check('Windows app requests elevated rights', build.win?.requestedExecutionLevel === 'highestAvailable', build.win?.requestedExecutionLevel);
