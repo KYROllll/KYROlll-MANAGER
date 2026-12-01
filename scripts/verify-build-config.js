@@ -98,7 +98,8 @@ if (background) {
     ['top-right', background.width - 3, 2],
     ['bottom-left', 2, background.height - 3],
     ['bottom-right', background.width - 3, background.height - 3],
-    ['centre', Math.round(background.width / 2), Math.round(background.height / 2)],
+    // Between the icon row and the footer block: black in the current layout.
+    ['centre', Math.round(background.width / 2), 300],
   ];
   const lightCorners = corners.filter(([, x, y]) => background.pixel(x, y).reduce((a, b) => a + b, 0) > 6);
   check('DMG plate is pure black around the edges and centre', lightCorners.length === 0, lightCorners.map((c) => c[0]).join(', '));
@@ -113,11 +114,35 @@ if (background) {
     return count;
   }
 
-  check('DMG wordmark is drawn in the upper area', countPixels(200, 460, 50, 108, 400) > 200);
+  check('DMG wordmark is drawn in the upper area', countPixels(200, 460, 40, 92, 400) > 200);
+  // The brand wordmark stands on its own: a hairline rule under it reads as an
+  // unwanted gray line on the black plate.
+  check(
+    'DMG has no divider rule under the wordmark',
+    countPixels(60, 600, 96, 130, 8) === 0,
+    `${countPixels(60, 600, 96, 130, 8)} lit pixel(s)`
+  );
   check('DMG white dotted arrow spans the icon gap', countPixels(258, 406, 184, 218, 600) > 60);
-  check('DMG KYROlll 0001 serial line is drawn at the bottom', countPixels(150, 510, 368, 396, 90) > 200);
-  check('DMG serial line is pure white on black', countPixels(150, 510, 368, 396, 750) > 40);
+  check('DMG Terminal instruction is drawn above the command', countPixels(100, 560, 322, 344, 90) > 40);
+  check('DMG Terminal one-liner is drawn in white', countPixels(30, 630, 346, 380, 300) > 150);
+  check('DMG update number is drawn in the lower area', countPixels(150, 510, 380, 402, 90) > 40);
+  check('DMG update number is pure white on black', countPixels(150, 510, 380, 402, 750) > 20);
 }
+
+// The plate is generated from a script, so assert the artwork rules there too:
+// authentic wordmark, current update number, no divider, Terminal one-liner.
+const dmgArtworkPath = path.join(ROOT, 'scripts', 'build-dmg-background.js');
+const dmgArtwork = fs.existsSync(dmgArtworkPath) ? fs.readFileSync(dmgArtworkPath, 'utf8') : '';
+const terminalCommand = 'xattr -dr com.apple.quarantine ~/Downloads/KYROlll-MANAGER-*.dmg && open ~/Downloads/KYROlll-MANAGER-*.dmg';
+const installDoc = fs.existsSync(path.join(ROOT, 'docs', 'INSTALL.md'))
+  ? fs.readFileSync(path.join(ROOT, 'docs', 'INSTALL.md'), 'utf8')
+  : '';
+check('DMG artwork script exists', Boolean(dmgArtwork));
+check('DMG artwork uses the bundled KYROlll wordmark', /kyrolll-wordmark\.(svg|png)/.test(dmgArtwork));
+check('DMG artwork takes the release update number from package.json', /pkg\.updateNumber/.test(dmgArtwork));
+check('DMG artwork draws no divider rule', !/\.rule\b/.test(dmgArtwork));
+check('DMG artwork carries the Terminal one-liner', dmgArtwork.includes(terminalCommand));
+check('DMG Terminal one-liner matches docs/INSTALL.md', installDoc.includes(terminalCommand));
 check('fallback catalog exists', fs.existsSync(path.join(ROOT, 'resources', 'catalog.fallback.json')));
 check('app-managed plug-in package directory exists', fs.existsSync(path.join(ROOT, 'resources', 'plugins')));
 

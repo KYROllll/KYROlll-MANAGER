@@ -11,7 +11,6 @@ contextBridge.exposeInMainWorld('kyrolll', {
   cancelInstall: (runId) => ipcRenderer.invoke('hub:cancel-install', runId),
   open: (target) => ipcRenderer.invoke('hub:open', target),
   openExternal: (url) => ipcRenderer.invoke('hub:open-external', url),
-  openAppRelease: (url) => ipcRenderer.invoke('hub:open-app-release', url),
   downloadAppUpdate: () => ipcRenderer.invoke('hub:download-app-update'),
   installAppUpdate: (file) => ipcRenderer.invoke('hub:install-app-update', file),
   revealFile: (file) => ipcRenderer.invoke('hub:reveal-file', file),

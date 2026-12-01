@@ -380,25 +380,6 @@ function registerIpc() {
 
   ipcMain.handle('hub:download-app-update', async (event) => downloadAppUpdate(event.sender));
 
-  ipcMain.handle('hub:open-app-release', async (_event, url) => {
-    if (typeof url !== 'string' || !/^https:\/\//i.test(url)) {
-      return { ok: false, code: 'INVALID_URL', error: 'That release link is not valid.' };
-    }
-    if (appUpdate.isInstallerUrl(url)) {
-      return { ok: false, code: 'NOT_RELEASE', error: 'Installer downloads stay inside KYROlll MANAGER.' };
-    }
-    const status = await probeUrl(url);
-    if (!(status >= 200 && status < 300)) {
-      return {
-        ok: false,
-        code: 'RELEASE_UNAVAILABLE',
-        error: `The release page is not available right now (HTTP ${status || 'no response'}).`,
-      };
-    }
-    await shell.openExternal(url);
-    return { ok: true };
-  });
-
   ipcMain.handle('hub:install-app-update', async (_event, file) => {
     if (typeof file !== 'string' || !path.isAbsolute(file)) {
       return { ok: false, code: 'INVALID_FILE', error: 'That installer path is not valid.' };

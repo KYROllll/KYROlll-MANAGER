@@ -4,14 +4,24 @@
  * Render the KYROlll MANAGER DMG background.
  *
  * The installer window is 660x420 pt with the app icon at (180, 200) and the
- * /Applications link at (480, 200). This draws a pure black plate, the
- * KYROlll wordmark in the upper area, a white dotted arrow between the two
- * icon slots and the KYROlll 0001 serial line in the lower area, then writes:
+ * /Applications link at (480, 200), both centred on y=200. This draws:
+ *
+ *   - a pure black plate (#000000, no gradient, no divider rule),
+ *   - the authentic KYROlll wordmark (src/assets/kyrolll-wordmark.svg) at the
+ *     top, so the installer uses the real brand mark rather than a look-alike
+ *     system font,
+ *   - a crisp white dotted arrow between the two icon slots,
+ *   - a short instruction plus the ready-to-copy macOS Terminal one-liner that
+ *     clears the quarantine flag when Gatekeeper blocks the downloaded DMG,
+ *   - the current update number (package.json `updateNumber`, zero padded) in
+ *     the lower area.
+ *
+ * It writes:
  *   build/dmg-background.png     (660x420, 1x)
  *   build/dmg-background@2x.png  (1320x840, Retina)
  *
  * electron-builder combines the pair into a Retina TIFF via `tiffutil`, so the
- * black plate, arrow and wordmark stay crisp on Apple Silicon displays.
+ * black plate, arrow, wordmark and Terminal line stay crisp on every display.
  */
 
 const fs = require('node:fs');
@@ -30,6 +40,14 @@ const RIGHT_X = 480;
 const ICON_Y = 200;
 const ICON_SIZE = 128;
 
+// Keep the artwork in step with the build: the DMG names the release it ships.
+const pkg = require(path.join(ROOT, 'package.json'));
+const UPDATE_NUMBER = String(Number.isInteger(pkg.updateNumber) ? pkg.updateNumber : 1).padStart(4, '0');
+
+// The exact command from docs/INSTALL.md — one line, copy/paste ready.
+const TERMINAL_COMMAND =
+  'xattr -dr com.apple.quarantine ~/Downloads/KYROlll-MANAGER-*.dmg && open ~/Downloads/KYROlll-MANAGER-*.dmg';
+
 /** Load the wordmark as a data URI; prefer the vector asset for crisp type. */
 function wordmarkSource() {
   if (fs.existsSync(WORDMARK_SVG)) {
@@ -39,10 +57,16 @@ function wordmarkSource() {
   return `data:image/png;base64,${fs.readFileSync(WORDMARK_PNG).toString('base64')}`;
 }
 
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
 function html(scale) {
   const wordmark = wordmarkSource();
   const px = (value) => `${value * scale}px`;
-  const hairline = Math.max(1, Math.round(scale));
   return `<!DOCTYPE html>
 <html>
 <head>
@@ -56,18 +80,13 @@ function html(scale) {
     font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
     color: #ffffff;
   }
-  .plate { position: relative; width: ${px(WIDTH)}; height: ${px(HEIGHT)}; background: #000; }
+  .plate { position: relative; width: ${px(WIDTH)}; height: ${px(HEIGHT)}; background: #000000; }
   .wordmark {
-    position: absolute; left: 50%; top: ${px(56)};
-    width: ${px(240)}; height: auto;
+    position: absolute; left: 50%; top: ${px(46)};
+    width: ${px(228)}; height: auto; display: block;
     transform: translateX(-50%);
   }
-  .rule {
-    position: absolute; left: 50%; top: ${px(106)};
-    width: ${px(300)}; height: ${hairline}px;
-    transform: translateX(-50%);
-    background: rgba(255, 255, 255, 0.16);
-  }
+  /* White dotted arrow, vertically centred on the two icon slots. */
   .arrow {
     position: absolute; top: ${px(ICON_Y - 2)};
     left: ${px(LEFT_X + ICON_SIZE / 2 + 20)};
@@ -85,24 +104,50 @@ function html(scale) {
     border-right: ${px(3)} solid #ffffff;
     transform: rotate(45deg);
   }
-  .caption {
-    position: absolute; left: 50%; bottom: ${px(30)};
-    transform: translateX(-50%);
-    font-size: ${px(12)};
-    font-weight: 500;
-    letter-spacing: ${px(2.6)};
-    color: #ffffff;
-    white-space: nowrap;
+  .footer {
+    position: absolute; left: 0; right: 0; bottom: ${px(20)};
+    display: flex; flex-direction: column; align-items: center;
+    gap: ${px(9)};
+  }
+  .hint {
+    font-size: ${px(10)}; line-height: ${px(13)};
+    letter-spacing: ${px(0.15)};
+    color: #b3b3b3; white-space: nowrap;
+  }
+  .command {
+    display: flex; align-items: center;
+    padding: ${px(6)} ${px(16)};
+    border: ${px(1)} solid rgba(255, 255, 255, 0.26);
+    border-radius: ${px(6)};
+    background: rgba(255, 255, 255, 0.05);
+  }
+  .command code {
+    font-family: "SF Mono", "Menlo", "Monaco", ui-monospace, monospace;
+    font-size: ${px(9)}; line-height: ${px(15)};
+    letter-spacing: 0;
+    color: #ffffff; white-space: pre;
+  }
+  .serial {
+    display: flex; align-items: center; gap: ${px(10)};
+    height: ${px(14)};
+  }
+  .serial img { display: block; width: ${px(74)}; height: auto; }
+  .serial span {
+    font-size: ${px(9)}; letter-spacing: ${px(3.2)};
+    color: #ffffff; line-height: 1;
   }
 </style>
 </head>
 <body>
   <div class="plate">
     <img class="wordmark" src="${wordmark}" alt="KYROlll" />
-    <div class="rule"></div>
     <div class="arrow"></div>
     <div class="arrow-head"></div>
-    <div class="caption">KYROlll 0001</div>
+    <div class="footer">
+      <div class="hint">macOS blocked it? Paste this line into Terminal and press Return:</div>
+      <div class="command"><code>${escapeHtml(TERMINAL_COMMAND)}</code></div>
+      <div class="serial"><img src="${wordmark}" alt="KYROlll" /><span>${UPDATE_NUMBER}</span></div>
+    </div>
   </div>
 </body>
 </html>`;
@@ -145,6 +190,7 @@ async function main() {
   fs.writeFileSync(OUT, standard.toPNG());
   const size = standard.getSize();
   console.log(`wrote build/dmg-background.png (${size.width}x${size.height})`);
+  console.log(`generation ${UPDATE_NUMBER} · terminal command ${TERMINAL_COMMAND.length} chars`);
 
   app.quit();
 }

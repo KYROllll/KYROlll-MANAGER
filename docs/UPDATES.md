@@ -211,10 +211,13 @@ platform's installer URL:
 - no response (offline) — the app still tries the download on click and reports
   any failure in the banner.
 
-Installer URLs are never handed to the browser. The only external page the app
-can open is a release page whose `HEAD` request succeeded; a missing page stays
-in the in-app status line. If a download entry carries `fallbackUrl`, the app
-tries that mirror before giving up.
+App updates never leave the app. Installer bytes are streamed into the branded
+update banner and saved to Downloads; no installer URL, release page or raw
+GitHub link is ever handed to the browser. A release without an installer for
+the host platform, or one whose asset is still uploading, keeps the banner (and
+its **Check Again** action) on screen instead of opening a blank tab. If a
+download entry carries `fallbackUrl`, the app tries that mirror before giving
+up.
 
 `size` and `sha256` are optional for app installers, but recommended: when they
 are present the downloaded file is verified before **Install Update** appears.

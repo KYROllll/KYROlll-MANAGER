@@ -209,18 +209,18 @@ function appDownloadPercent() {
   return 0;
 }
 
-/* Button + progress line for the in-app installer download. */
+/* Button + progress line for the in-app installer download. Every state stays
+   inside the branded window: an app update never hands the user to a browser,
+   a blank tab or a raw GitHub page. */
 function renderAppDownloadState(update) {
   const button = $('#app-update-download');
   const reveal = $('#app-update-reveal');
   const progress = $('#app-update-progress');
   if (!button || !progress) return;
   const installerUrl = appInstallerUrl(update);
-  const streamable = Boolean(installerUrl);
-  const url = installerUrl || update?.releaseUrl;
-  // Only an announced installer that is not live yet counts as pending; with
-  // no installer asset at all the action is the verified release page.
-  const pending = Boolean(update) && update.downloadAvailable === false && Boolean(installerUrl);
+  // An installer that is announced but not uploaded yet (or missing for this
+  // platform) is a recheck state, not a link to a web page.
+  const pending = Boolean(update) && update.downloadAvailable === false;
 
   const setReveal = (visible) => {
     if (!reveal) return;
@@ -237,8 +237,8 @@ function renderAppDownloadState(update) {
     setReveal(false);
     progress.hidden = false;
     progress.textContent = appDownload.total
-      ? `Installer · ${percent}% · ${formatSize(appDownload.received)} of ${formatSize(appDownload.total)}`
-      : `Installer · ${percent}%${appDownload.received ? ` · ${formatSize(appDownload.received)}` : ''}`;
+      ? `Downloading to your computer · ${percent}% · ${formatSize(appDownload.received)} of ${formatSize(appDownload.total)}`
+      : `Downloading to your computer · ${percent}%${appDownload.received ? ` · ${formatSize(appDownload.received)}` : ''}`;
     return;
   }
 
@@ -254,15 +254,11 @@ function renderAppDownloadState(update) {
 
   if (appDownload?.status === 'error') {
     const missing = appDownload.code === 'INSTALLER_UNAVAILABLE';
-    button.disabled = !url && !missing;
-    button.textContent = missing
-      ? 'Check Again'
-      : streamable
-        ? appUpdateButtonLabel(update)
-        : 'View Release';
+    button.disabled = !missing && !installerUrl;
+    button.textContent = missing ? 'Check Again' : appUpdateButtonLabel(update);
     button.title = missing
       ? 'Ask the release server whether the installer is published yet'
-      : url || 'No download link has been published yet.';
+      : installerUrl;
     setReveal(false);
     progress.hidden = false;
     progress.textContent = appDownload.error || 'Download failed — try again.';
@@ -277,16 +273,20 @@ function renderAppDownloadState(update) {
     button.title = 'Ask the release server whether the installer is published yet';
     setReveal(false);
     progress.hidden = false;
-    progress.textContent = `The ${update.latestVersion} installer is still publishing — check again in a moment.`;
+    progress.textContent = installerUrl
+      ? `The ${update.latestVersion} installer is still publishing — check again in a moment.`
+      : `The ${update.latestVersion} installer for ${platformLabel()} is not published yet — check again in a moment.`;
     return;
   }
 
-  button.disabled = !url;
+  // The installer is live and this is the branded starting point for the
+  // in-app download; nothing here opens a browser.
+  button.disabled = !installerUrl;
   button.textContent = appUpdateButtonLabel(update);
-  button.title = url || 'No download link has been published yet.';
+  button.title = installerUrl || 'No download link has been published yet.';
   setReveal(false);
-  progress.hidden = true;
-  progress.textContent = '';
+  progress.hidden = false;
+  progress.textContent = `Update ready to download — the ${appInstallerFormat()} installer downloads inside KYROlll MANAGER${update.size ? ` · ${formatSize(update.size)}` : ''}.`;
 }
 
 function renderAppUpdate() {
@@ -340,7 +340,11 @@ async function recheckAppUpdate() {
     showToast('KYROlll MANAGER is up to date.');
     return;
   }
-  if (next.downloadAvailable !== false || !appInstallerUrl(next)) {
+  if (!appInstallerUrl(next)) {
+    showToast(`No ${next.latestVersion} installer for ${platformLabel()} is published yet.`);
+    return;
+  }
+  if (next.downloadAvailable !== false) {
     await openAppUpdate();
     return;
   }
@@ -370,28 +374,19 @@ async function openAppUpdate() {
     return;
   }
 
-  // No installer asset for this platform: only a verified release page is
-  // opened, never a raw asset link that may 404.
+  // No installer for this platform yet. Stay in the branded banner with a
+  // clear status — the app never opens a browser or a raw GitHub page here.
   const installerUrl = appInstallerUrl(update);
   if (!installerUrl) {
-    const releaseUrl = update.releaseUrl || '';
-    if (!releaseUrl) {
-      showToast('No app download link has been published yet.');
-      return;
-    }
-    const result = await api.openAppRelease(releaseUrl);
-    if (result?.ok) {
-      showToast(`Opening KYROlll MANAGER ${update.latestVersion} release page…`);
-      return;
-    }
+    const error = `The ${appInstallerFormat()} installer for ${platformLabel()} has not been published yet.`;
     appDownload = {
       status: 'error',
-      code: result?.code,
-      error: result?.error || 'The release page is not available yet.',
+      code: 'INSTALLER_UNAVAILABLE',
+      error,
       version: appReleaseKey(update),
     };
     renderAppDownloadState(update);
-    showToast(result?.error || 'The release page is not available yet.');
+    showToast(error);
     return;
   }
 
