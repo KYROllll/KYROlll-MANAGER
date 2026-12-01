@@ -189,6 +189,11 @@ check(
   'release workflow commits the bumped number with the catalogs',
   /git add package\.json catalog\.json resources\/catalog\.fallback\.json/.test(releaseWorkflow)
 );
+// A run that waited in the queue must not overwrite a newer build's assets.
+check(
+  'release workflow refuses to republish an older number',
+  /origin\/main:package\.json/.test(releaseWorkflow)
+);
 check(
   'catalog sync writes both catalogs',
   /catalog\.json/.test(catalogSync) && /catalog\.fallback\.json/.test(catalogSync)

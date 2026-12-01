@@ -201,6 +201,20 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # A run that waited in the queue may wake up after a newer build already
+      # published this number; uploading over it would leave the catalogs and
+      # the assets disagreeing.
+      - name: Make sure no newer build was published meanwhile
+        run: |
+          set -euo pipefail
+          git fetch --quiet origin main
+          main_number="$(git show origin/main:package.json | node -e 'let raw = ""; process.stdin.on("data", (chunk) => { raw += chunk; }); process.stdin.on("end", () => process.stdout.write(String(JSON.parse(raw).updateNumber)));')"
+          echo "main carries update number $main_number, this run publishes $UPDATE_NUMBER"
+          if [ "$main_number" -ge "$UPDATE_NUMBER" ]; then
+            echo "Refusing to republish update $UPDATE_NUMBER: main already has $main_number." >&2
+            exit 1
+          fi
+
       - name: Download the macOS DMGs
         uses: actions/download-artifact@v4
         with:
