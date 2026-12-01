@@ -30,6 +30,40 @@ function releaseNumber(release) {
   return catalog.normalizeUpdateNumber(release && release.updateNumber);
 }
 
+const INSTALLER_URL = /\.(dmg|pkg|exe|msi|appimage)$/i;
+
+/** True only for a link that is an installer file, not a release page. */
+function isInstallerUrl(url) {
+  return typeof url === 'string' && INSTALLER_URL.test(url.split(/[?#]/)[0]);
+}
+
+/**
+ * Installer URLs that belong to this OS/CPU, best first. A download entry can
+ * carry a mirror in `fallbackUrl`; the other architecture is never used, so a
+ * Mac never installs a Windows build (or the other way round).
+ */
+function installerCandidates(downloads, platform = process.platform, arch = process.arch) {
+  if (!isPlainObject(downloads)) return [];
+  const keys =
+    platform === 'darwin'
+      ? arch === 'arm64'
+        ? ['macArm64', 'mac']
+        : ['macIntel', 'mac']
+      : platform === 'win32'
+        ? ['win']
+        : ['linux'];
+
+  const urls = [];
+  for (const key of keys) {
+    const entry = downloads[key];
+    if (!entry) continue;
+    for (const candidate of [entry.url, entry.fallbackUrl]) {
+      if (isInstallerUrl(candidate) && !urls.includes(candidate)) urls.push(candidate);
+    }
+  }
+  return urls;
+}
+
 /**
  * Compare two app releases ({ latestVersion, updateNumber }).
  * The semantic version decides first; the explicit update number breaks ties,
@@ -93,7 +127,8 @@ function normalizeReleaseFeed(raw) {
   });
 }
 
-async function check(currentVersion, currentUpdateNumber = null) {
+async function check(currentVersion, currentUpdateNumber = null, options = {}) {
+  const probeInstaller = typeof options.probeInstaller === 'function' ? options.probeInstaller : null;
   const current = {
     latestVersion: currentVersion || null,
     updateNumber: catalog.normalizeUpdateNumber(currentUpdateNumber),
@@ -118,6 +153,15 @@ async function check(currentVersion, currentUpdateNumber = null) {
   let latest = feed;
   if (!latest || (catalogApp && compareAppReleases(catalogApp, latest) > 0)) {
     latest = catalogApp;
+  } else if (
+    catalogApp &&
+    compareAppReleases(catalogApp, latest) === 0 &&
+    releaseNumber(catalogApp) != null &&
+    releaseNumber(latest) == null
+  ) {
+    // A GitHub release payload has no explicit update number. Keep the one the
+    // catalog publishes so same-version re-releases still compare correctly.
+    latest = { ...latest, updateNumber: catalogApp.updateNumber };
   }
 
   if (!latest) {
@@ -129,7 +173,9 @@ async function check(currentVersion, currentUpdateNumber = null) {
         updateNumber: null,
         updateAvailable: false,
         releaseNotes: [],
-        downloadUrl: config.appDownloadPage || null,
+        downloadUrl: null,
+        installerUrls: [],
+        downloadAvailable: false,
         releaseUrl: config.appDownloadPage || null,
         downloads: {},
       },
@@ -141,7 +187,35 @@ async function check(currentVersion, currentUpdateNumber = null) {
   }
 
   const download = catalog.appDownloadFor(latest.downloads);
+  const installerUrls = installerCandidates(latest.downloads);
   const releaseUrl = latest.downloadPage || config.appDownloadPage || null;
+  const updateAvailable = compareAppReleases(latest, current) > 0;
+
+  // Verify the installer exists before advertising a downloadable update.
+  // 404/410 are definitive (the release is still publishing); a network error
+  // is unknown, so the click still tries the download and reports cleanly.
+  let downloadAvailable = installerUrls.length ? null : false;
+  if (updateAvailable && installerUrls.length && probeInstaller) {
+    downloadAvailable = false;
+    for (const url of installerUrls) {
+      try {
+        const status = await probeInstaller(url);
+        if (status >= 200 && status < 300) {
+          downloadAvailable = true;
+          break;
+        }
+        // A network error (status 0) is not proof the asset is missing; let
+        // the actual download report the failure.
+        if (status !== 404 && status !== 410) {
+          downloadAvailable = null;
+          break;
+        }
+      } catch {
+        downloadAvailable = null;
+        break;
+      }
+    }
+  }
 
   state = {
     info: {
@@ -149,10 +223,12 @@ async function check(currentVersion, currentUpdateNumber = null) {
       currentUpdateNumber: current.updateNumber,
       latestVersion: latest.latestVersion,
       updateNumber: releaseNumber(latest),
-      updateAvailable: compareAppReleases(latest, current) > 0,
+      updateAvailable,
       releasedAt: latest.releasedAt || null,
       releaseNotes: latest.releaseNotes || [],
-      downloadUrl: download?.url || releaseUrl,
+      downloadUrl: installerUrls[0] || null,
+      installerUrls,
+      downloadAvailable,
       releaseUrl,
       size: download?.size || null,
       sha256: download?.sha256 || null,
@@ -172,4 +248,11 @@ function getState() {
   };
 }
 
-module.exports = { check, getState, normalizeReleaseFeed, compareAppReleases };
+module.exports = {
+  check,
+  getState,
+  normalizeReleaseFeed,
+  compareAppReleases,
+  installerCandidates,
+  isInstallerUrl,
+};

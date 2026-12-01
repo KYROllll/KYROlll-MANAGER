@@ -54,10 +54,51 @@ async function buildSnapshot() {
   };
 }
 
+/**
+ * Resolve an HTTP status for an update URL without downloading it. Used to
+ * tell "asset is live" from "release still publishing" (404/410) and to make
+ * sure a release page exists before handing it to the browser. 0 means the
+ * host could not be reached at all (offline) — callers treat that as unknown.
+ */
+function probeUrl(url) {
+  return new Promise((resolve) => {
+    if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return resolve(0);
+    let settled = false;
+    let request = null;
+    const finish = (status) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try {
+        request?.abort();
+      } catch {
+        // Already finished.
+      }
+      resolve(status);
+    };
+    const timer = setTimeout(() => finish(0), 6000);
+    try {
+      request = net.request({ url, method: 'HEAD', redirect: 'follow' });
+    } catch {
+      return finish(0);
+    }
+    request.on('response', (response) => {
+      response.resume();
+      finish(response.statusCode || 0);
+    });
+    request.on('error', () => finish(0));
+    request.end();
+  });
+}
+
+function checkAppRelease() {
+  return appUpdate.check(app.getVersion(), config.appUpdateNumber, { probeInstaller: probeUrl });
+}
+
 /** Refresh the plugin catalog and the app release feed together. */
 async function refreshAll() {
   await catalog.refresh();
-  await appUpdate.check(app.getVersion(), config.appUpdateNumber);
+  await checkAppRelease();
   return buildSnapshot();
 }
 
@@ -176,17 +217,25 @@ function sha256File(file) {
   });
 }
 
+function installerMissingMessage(version) {
+  return `The KYROlll MANAGER ${version || 'update'} installer hasn't been published yet. It will download here as soon as the release finishes publishing.`;
+}
+
+/** Stream the installer inside the app, trying each published mirror in turn. */
 async function downloadAppUpdate(sender) {
   const update = appUpdate.getState().info;
   if (!update || !update.updateAvailable) {
     return { ok: false, code: 'NO_UPDATE', error: 'KYROlll MANAGER is already up to date.' };
   }
-  const url = update.downloadUrl || '';
-  if (!/^https?:\/\//i.test(url)) {
-    return { ok: false, code: 'NO_DOWNLOAD_URL', error: 'No installer download link has been published yet.' };
-  }
-  if (!INSTALLER_URL.test(url.split(/[?#]/)[0])) {
-    return { ok: false, code: 'NOT_INSTALLER', error: 'The published link is a release page, not an installer.' };
+
+  const candidates = (
+    Array.isArray(update.installerUrls) && update.installerUrls.length
+      ? update.installerUrls
+      : [update.downloadUrl]
+  ).filter((url) => appUpdate.isInstallerUrl(url) && /^https?:\/\//i.test(url));
+
+  if (!candidates.length) {
+    return { ok: false, code: 'INSTALLER_UNAVAILABLE', error: installerMissingMessage(update.latestVersion) };
   }
 
   const send = (payload) => {
@@ -195,36 +244,55 @@ async function downloadAppUpdate(sender) {
 
   const downloads = app.getPath('downloads');
   await fs.promises.mkdir(downloads, { recursive: true }).catch(() => {});
-  const file = uniqueDownloadPath(downloads, installerFileName(url));
 
-  send({ phase: 'downloading', percent: 0, received: 0, total: update.size || 0, file });
-  try {
-    const { received } = await streamToFile(url, file, (bytes, total) => {
-      send({
-        phase: 'downloading',
-        percent: total ? Math.round((bytes / total) * 100) : null,
-        received: bytes,
-        total: total || update.size || 0,
-        file,
+  let lastError = null;
+  let lastStatus = null;
+
+  for (const url of candidates) {
+    const primary = url === candidates[0];
+    const file = uniqueDownloadPath(downloads, installerFileName(url));
+
+    send({ phase: 'downloading', percent: 0, received: 0, total: update.size || 0, file });
+    try {
+      await streamToFile(url, file, (bytes, total) => {
+        send({
+          phase: 'downloading',
+          percent: total ? Math.round((bytes / total) * 100) : null,
+          received: bytes,
+          total: total || update.size || 0,
+          file,
+        });
       });
-    });
 
-    const stats = await fs.promises.stat(file);
-    if (update.size && stats.size !== update.size) {
-      throw new Error(`Downloaded installer is ${stats.size} bytes but the release lists ${update.size}.`);
-    }
-    if (update.sha256) {
-      const digest = await sha256File(file);
-      if (digest !== update.sha256) throw new Error('Installer checksum mismatch — the download was incomplete.');
-    }
+      const stats = await fs.promises.stat(file);
+      // Size and checksum describe the primary asset; a mirror may lay the
+      // bytes out differently, so only enforce them for the primary URL.
+      if (primary && update.size && stats.size !== update.size) {
+        throw new Error(`Downloaded installer is ${stats.size} bytes but the release lists ${update.size}.`);
+      }
+      if (primary && update.sha256) {
+        const digest = await sha256File(file);
+        if (digest !== update.sha256) throw new Error('Installer checksum mismatch — the download was incomplete.');
+      }
 
-    send({ phase: 'done', percent: 100, received: stats.size, total: stats.size, file });
-    return { ok: true, file, size: stats.size, version: update.latestVersion };
-  } catch (err) {
-    await fs.promises.rm(file, { force: true }).catch(() => {});
-    send({ phase: 'error', error: err.message || 'Download failed.' });
-    return { ok: false, code: 'APP_DOWNLOAD_FAILED', error: err.message || 'Download failed.' };
+      send({ phase: 'done', percent: 100, received: stats.size, total: stats.size, file });
+      return { ok: true, file, size: stats.size, version: update.latestVersion };
+    } catch (err) {
+      lastError = err;
+      const match = /HTTP (\d{3})/.exec(err.message || '');
+      if (match) lastStatus = Number(match[1]);
+      await fs.promises.rm(file, { force: true }).catch(() => {});
+    }
   }
+
+  // A 404/410/403 means the catalog points at a release asset that has not
+  // been uploaded yet. Say so plainly instead of sending the user to a page
+  // that does not exist.
+  const unavailable = lastStatus === 404 || lastStatus === 410 || lastStatus === 403;
+  const code = unavailable ? 'INSTALLER_UNAVAILABLE' : 'APP_DOWNLOAD_FAILED';
+  const error = unavailable ? installerMissingMessage(update.latestVersion) : lastError?.message || 'Download failed.';
+  send({ phase: 'error', code, error });
+  return { ok: false, code, error };
 }
 
 function registerIpc() {
@@ -306,11 +374,30 @@ function registerIpc() {
   ipcMain.handle('hub:cancel-install', (_event, runId) => ({ cancelled: installer.cancel(runId) }));
 
   ipcMain.handle('hub:check-app-update', async () => {
-    await appUpdate.check(app.getVersion(), config.appUpdateNumber);
+    await checkAppRelease();
     return buildSnapshot();
   });
 
   ipcMain.handle('hub:download-app-update', async (event) => downloadAppUpdate(event.sender));
+
+  ipcMain.handle('hub:open-app-release', async (_event, url) => {
+    if (typeof url !== 'string' || !/^https:\/\//i.test(url)) {
+      return { ok: false, code: 'INVALID_URL', error: 'That release link is not valid.' };
+    }
+    if (appUpdate.isInstallerUrl(url)) {
+      return { ok: false, code: 'NOT_RELEASE', error: 'Installer downloads stay inside KYROlll MANAGER.' };
+    }
+    const status = await probeUrl(url);
+    if (!(status >= 200 && status < 300)) {
+      return {
+        ok: false,
+        code: 'RELEASE_UNAVAILABLE',
+        error: `The release page is not available right now (HTTP ${status || 'no response'}).`,
+      };
+    }
+    await shell.openExternal(url);
+    return { ok: true };
+  });
 
   ipcMain.handle('hub:install-app-update', async (_event, file) => {
     if (typeof file !== 'string' || !path.isAbsolute(file)) {
@@ -427,7 +514,25 @@ async function checkForUpdatesFromMenu() {
     message: `${config.appName} ${update.latestVersion} is available.`,
     detail: `You are running ${update.currentVersion}.`,
   });
-  if (response === 1 && update.downloadUrl) await shell.openExternal(update.downloadUrl);
+  if (response !== 1) return;
+
+  if (update.downloadAvailable === false) {
+    await dialog.showMessageBox(mainWindow, {
+      type: 'info',
+      buttons: ['OK'],
+      title: `${config.appName} update`,
+      message: `${config.appName} ${update.latestVersion} is still publishing.`,
+      detail:
+        'The installer is not on the release server yet. KYROlll MANAGER will offer the in-app download here as soon as it is available.',
+    });
+    return;
+  }
+
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.show();
+    mainWindow.focus();
+    mainWindow.webContents.send('hub:trigger-app-download');
+  }
 }
 
 function buildMenu() {
@@ -491,7 +596,7 @@ if (!app.requestSingleInstanceLock()) {
     }
     await catalog.init();
     // The bundled catalog is instant; only a remote release feed delays this.
-    if (!config.releaseFeedUrl) await appUpdate.check(app.getVersion(), config.appUpdateNumber);
+    if (!config.releaseFeedUrl) await checkAppRelease();
     registerIpc();
     buildMenu();
     createWindow();

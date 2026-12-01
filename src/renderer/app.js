@@ -193,6 +193,15 @@ function isInstallerUrl(url) {
   return Boolean(url) && INSTALLER_URL_PATTERN.test(String(url).split(/[?#]/)[0]);
 }
 
+/* The installer link for this platform, kept separate from the release page. */
+function appInstallerUrl(update) {
+  const candidates = Array.isArray(update?.installerUrls) ? update.installerUrls : [];
+  return (
+    candidates.find((url) => isInstallerUrl(url)) ||
+    (isInstallerUrl(update?.downloadUrl) ? update.downloadUrl : '')
+  );
+}
+
 function appDownloadPercent() {
   if (!appDownload) return 0;
   if (appDownload.percent != null) return appDownload.percent;
@@ -206,8 +215,12 @@ function renderAppDownloadState(update) {
   const reveal = $('#app-update-reveal');
   const progress = $('#app-update-progress');
   if (!button || !progress) return;
-  const url = update?.downloadUrl || update?.releaseUrl;
-  const streamable = isInstallerUrl(update?.downloadUrl);
+  const installerUrl = appInstallerUrl(update);
+  const streamable = Boolean(installerUrl);
+  const url = installerUrl || update?.releaseUrl;
+  // Only an announced installer that is not live yet counts as pending; with
+  // no installer asset at all the action is the verified release page.
+  const pending = Boolean(update) && update.downloadAvailable === false && Boolean(installerUrl);
 
   const setReveal = (visible) => {
     if (!reveal) return;
@@ -240,12 +253,31 @@ function renderAppDownloadState(update) {
   }
 
   if (appDownload?.status === 'error') {
-    button.disabled = !url;
-    button.textContent = streamable ? appUpdateButtonLabel(update) : 'View Release';
-    button.title = url || 'No download link has been published yet.';
+    const missing = appDownload.code === 'INSTALLER_UNAVAILABLE';
+    button.disabled = !url && !missing;
+    button.textContent = missing
+      ? 'Check Again'
+      : streamable
+        ? appUpdateButtonLabel(update)
+        : 'View Release';
+    button.title = missing
+      ? 'Ask the release server whether the installer is published yet'
+      : url || 'No download link has been published yet.';
     setReveal(false);
     progress.hidden = false;
     progress.textContent = appDownload.error || 'Download failed — try again.';
+    return;
+  }
+
+  // The release exists but the installer asset is not uploaded yet. Do not
+  // offer a button that can only produce a 404; poll again instead.
+  if (pending) {
+    button.disabled = false;
+    button.textContent = 'Check Again';
+    button.title = 'Ask the release server whether the installer is published yet';
+    setReveal(false);
+    progress.hidden = false;
+    progress.textContent = `The ${update.latestVersion} installer is still publishing — check again in a moment.`;
     return;
   }
 
@@ -293,6 +325,28 @@ function maybeNotifyAppUpdate() {
   showToast(`${update.latestVersion} of KYROlll MANAGER is available.`);
 }
 
+async function recheckAppUpdate() {
+  appDownload = null;
+  try {
+    snapshot = await api.checkAppUpdate();
+    render();
+  } catch {
+    showToast('Could not reach the release server — try again.');
+    return;
+  }
+
+  const next = snapshot?.appUpdate;
+  if (!next || !next.updateAvailable) {
+    showToast('KYROlll MANAGER is up to date.');
+    return;
+  }
+  if (next.downloadAvailable !== false || !appInstallerUrl(next)) {
+    await openAppUpdate();
+    return;
+  }
+  showToast(`The KYROlll MANAGER ${next.latestVersion} installer is not published yet.`);
+}
+
 async function openAppUpdate() {
   const update = snapshot?.appUpdate;
   if (!update) return;
@@ -306,18 +360,38 @@ async function openAppUpdate() {
     showToast(`Opening KYROlll MANAGER ${update.latestVersion} installer…`);
     return;
   }
+  if (appDownload?.status === 'error' && appDownload.code === 'INSTALLER_UNAVAILABLE') {
+    await recheckAppUpdate();
+    return;
+  }
   if (appDownload?.status === 'running') return;
-
-  const url = update.downloadUrl || update.releaseUrl;
-  if (!url) {
-    showToast('No app download link has been published yet.');
+  if (update.downloadAvailable === false && appInstallerUrl(update)) {
+    await recheckAppUpdate();
     return;
   }
 
-  // A release page (no installer asset) still opens in the browser.
-  if (!isInstallerUrl(update.downloadUrl)) {
-    api.openExternal(url);
-    showToast(`Opening KYROlll MANAGER ${update.latestVersion} download…`);
+  // No installer asset for this platform: only a verified release page is
+  // opened, never a raw asset link that may 404.
+  const installerUrl = appInstallerUrl(update);
+  if (!installerUrl) {
+    const releaseUrl = update.releaseUrl || '';
+    if (!releaseUrl) {
+      showToast('No app download link has been published yet.');
+      return;
+    }
+    const result = await api.openAppRelease(releaseUrl);
+    if (result?.ok) {
+      showToast(`Opening KYROlll MANAGER ${update.latestVersion} release page…`);
+      return;
+    }
+    appDownload = {
+      status: 'error',
+      code: result?.code,
+      error: result?.error || 'The release page is not available yet.',
+      version: appReleaseKey(update),
+    };
+    renderAppDownloadState(update);
+    showToast(result?.error || 'The release page is not available yet.');
     return;
   }
 
@@ -333,13 +407,12 @@ async function openAppUpdate() {
 
   const result = await api.downloadAppUpdate();
   if (!result?.ok) {
-    if (result?.code === 'NOT_INSTALLER') {
-      appDownload = null;
-      renderAppDownloadState(update);
-      api.openExternal(url);
-      return;
-    }
-    appDownload = { status: 'error', error: result?.error || 'Download failed.', version: appReleaseKey(update) };
+    appDownload = {
+      status: 'error',
+      code: result?.code,
+      error: result?.error || 'Download failed.',
+      version: appReleaseKey(update),
+    };
     renderAppDownloadState(update);
     showToast(result?.error || 'Could not download the installer.');
     return;
@@ -856,6 +929,10 @@ api.onSnapshotUpdated((next) => {
   if (!next) return;
   snapshot = next;
   render();
+});
+
+api.onAppDownloadRequested(() => {
+  if (snapshot?.appUpdate?.updateAvailable) openAppUpdate();
 });
 
 api.onAppDownloadProgress((payload) => {

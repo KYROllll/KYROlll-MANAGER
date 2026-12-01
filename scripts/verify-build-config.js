@@ -173,7 +173,7 @@ check('app release metadata present', Boolean(normalized.app?.latestVersion), JS
 check('version comparison detects updates', compareVersions('1.3.0', '1.2.0') > 0);
 
 console.log('app update numbering');
-const { compareAppReleases } = require('../src/main/appUpdate');
+const { compareAppReleases, installerCandidates, isInstallerUrl } = require('../src/main/appUpdate');
 check('package.json is the 1.0.1 release', pkg.version === '1.0.1', pkg.version);
 check(
   'package.json declares an explicit update number',
@@ -233,6 +233,18 @@ check(
 check(
   'app download resolver selects Intel',
   /x64/i.test(catalog.appDownloadFor(appDownloads, 'darwin', 'x64')?.url || '')
+);
+check(
+  'app installer candidates follow the host platform',
+  installerCandidates(appDownloads, 'darwin', 'arm64')[0] === appDownloads.macArm64?.url &&
+    installerCandidates(appDownloads, 'darwin', 'x64')[0] === appDownloads.macIntel?.url &&
+    installerCandidates(appDownloads, 'win32', 'x64')[0] === appDownloads.win?.url
+);
+check(
+  'release pages are never treated as installers',
+  !isInstallerUrl(repositoryNormalized?.app?.downloadPage) &&
+    Object.values(appDownloads).every((download) => isInstallerUrl(download.url)) &&
+    !isInstallerUrl('https://github.com/KYROllll/KYROlll-MANAGER/releases/latest')
 );
 check('KYROlll SOUL is in repository catalog', plugin?.id === 'kyrolll-soul');
 const repositoryWin = plugin?.downloads.win;

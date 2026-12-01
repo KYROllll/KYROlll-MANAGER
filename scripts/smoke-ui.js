@@ -76,9 +76,11 @@ fs.writeFileSync(
         latestVersion: '999.0.0',
         releasedAt: '2026-11-24',
         releaseNotes: ['UI smoke app note'],
+        // A non-HTTP fixture keeps the smoke offline; the installer is still
+        // recognised by its extension, so the button renders normally.
         downloads: {
-          mac: { url: 'https://example.com/KYROlll-999.dmg' },
-          win: { url: 'https://example.com/KYROlll-999.exe' },
+          mac: { url: 'demo://KYROlll-999.dmg' },
+          win: { url: 'demo://KYROlll-999.exe' },
         },
         downloadPage: 'https://kyrolll.store',
       },

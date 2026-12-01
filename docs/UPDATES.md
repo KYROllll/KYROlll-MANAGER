@@ -199,6 +199,28 @@ verifies its size/checksum. The primary button becomes **Install Update**
 (opens the downloaded installer) and a **Show Installer** action reveals it in
 Finder.
 
+### Publishing order
+
+Upload the installers to the GitHub release **before** the catalog advertises
+the new version. On every check the app sends a `HEAD` request to the
+platform's installer URL:
+
+- `2xx` — the banner offers **Download Update**, streamed in-app.
+- `404`/`410` — the release is still publishing. The banner says so and offers
+  **Check Again** instead of a button that would fail.
+- no response (offline) — the app still tries the download on click and reports
+  any failure in the banner.
+
+Installer URLs are never handed to the browser. The only external page the app
+can open is a release page whose `HEAD` request succeeded; a missing page stays
+in the in-app status line. If a download entry carries `fallbackUrl`, the app
+tries that mirror before giving up.
+
+`size` and `sha256` are optional for app installers, but recommended: when they
+are present the downloaded file is verified before **Install Update** appears.
+Never copy the previous version's checksum onto a new asset — leave both fields
+out until the new installer is uploaded.
+
 ### Verify locally
 
 ```bash

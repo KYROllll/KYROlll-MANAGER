@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('kyrolll', {
   cancelInstall: (runId) => ipcRenderer.invoke('hub:cancel-install', runId),
   open: (target) => ipcRenderer.invoke('hub:open', target),
   openExternal: (url) => ipcRenderer.invoke('hub:open-external', url),
+  openAppRelease: (url) => ipcRenderer.invoke('hub:open-app-release', url),
   downloadAppUpdate: () => ipcRenderer.invoke('hub:download-app-update'),
   installAppUpdate: (file) => ipcRenderer.invoke('hub:install-app-update', file),
   revealFile: (file) => ipcRenderer.invoke('hub:reveal-file', file),
@@ -18,6 +19,11 @@ contextBridge.exposeInMainWorld('kyrolll', {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on('hub:app-download-progress', listener);
     return () => ipcRenderer.removeListener('hub:app-download-progress', listener);
+  },
+  onAppDownloadRequested: (callback) => {
+    const listener = () => callback();
+    ipcRenderer.on('hub:trigger-app-download', listener);
+    return () => ipcRenderer.removeListener('hub:trigger-app-download', listener);
   },
   onInstallProgress: (callback) => {
     const listener = (_event, payload) => callback(payload);

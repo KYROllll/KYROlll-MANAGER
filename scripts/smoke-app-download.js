@@ -29,6 +29,7 @@ for (const dir of [stateDir, downloadsDir, auDir, vstDir]) fs.mkdirSync(dir, { r
 // A bare Electron test process reports Electron's version (33.x) as the app
 // version, so the fixture release must be far newer to count as an update.
 const installerName = 'KYROlll-MANAGER-999.0.0-arm64.dmg';
+const missingName = 'KYROlll-MANAGER-999.0.0-arm64-missing.dmg';
 const installerBytes = Buffer.alloc(512 * 1024, 7);
 
 let origin = '';
@@ -61,8 +62,14 @@ server.listen(0, '127.0.0.1', () => {
           latestVersion: '999.0.0',
           releasedAt: '2026-11-25',
           releaseNotes: ['In-app installer download smoke note'],
+          // The primary asset 404s (the release is still uploading) and the
+          // mirror is live: the app must fall back instead of failing.
           downloads: {
-            macArm64: { url: `${origin}/${installerName}`, size: installerBytes.length },
+            macArm64: {
+              url: `${origin}/${missingName}`,
+              fallbackUrl: `${origin}/${installerName}`,
+              size: installerBytes.length,
+            },
             macIntel: { url: `${origin}/${installerName}`, size: installerBytes.length },
             win: { url: `${origin}/${installerName}`, size: installerBytes.length },
           },
@@ -142,7 +149,8 @@ server.listen(0, '127.0.0.1', () => {
         assert(/INSTALLER READY/i.test(state.progress), `Unexpected progress line: ${state.progress}`);
 
         const file = path.join(downloadsDir, installerName);
-        assert(fs.existsSync(file), `Installer was not downloaded to ${downloadsDir}`);
+        assert(fs.existsSync(file), `Installer mirror was not used (${downloadsDir})`);
+        assert(!fs.existsSync(path.join(downloadsDir, missingName)), 'A 404 response left a partial installer');
         assert(fs.readFileSync(file).length === installerBytes.length, 'Downloaded installer size mismatch');
         console.log('SMOKE APP DOWNLOAD OK');
       } catch (err) {
