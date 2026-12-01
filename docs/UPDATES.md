@@ -170,6 +170,10 @@ notices the higher number on its next check and offers the update.
    npm version 1.1.0 --no-git-tag-version   # commit package.json + lock too
    ```
 
+   Never put a skip marker such as `[skip ci]` in a commit message: GitHub
+   skips the whole run for that push, so nothing is built or published. The
+   workflow adds that marker to its own metadata commit only.
+
 2. The workflow takes it from there:
 
    - **Plan** pins the current head of `main` and runs
