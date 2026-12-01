@@ -17,13 +17,19 @@
     ],
     "downloads": {
       "macArm64": {
-        "url": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest/download/KYROlll-MANAGER-1.0.1-arm64.dmg"
+        "url": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest/download/KYROlll-MANAGER-1.0.1-arm64.dmg",
+        "size": 129961106,
+        "sha256": "b76f71b2089120f49a445997c323a66623adc842391d2f588f6192ad753c92b5"
       },
       "macIntel": {
-        "url": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest/download/KYROlll-MANAGER-1.0.1-x64.dmg"
+        "url": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest/download/KYROlll-MANAGER-1.0.1-x64.dmg",
+        "size": 134600082,
+        "sha256": "3a026d7aaa0b798d83b393c45f07b68e65263c11d8d655baaaaeca733c630e70"
       },
       "win": {
-        "url": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest/download/KYROlll-MANAGER-Setup-1.0.1.exe"
+        "url": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest/download/KYROlll-MANAGER-Setup-1.0.1.exe",
+        "size": 117285965,
+        "sha256": "6125d3a5db70b759b55d441e3fd404606d700de7dd5eddca6a7a54feabb02460"
       }
     },
     "downloadPage": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest"
