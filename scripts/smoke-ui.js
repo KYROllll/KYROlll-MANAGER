@@ -142,7 +142,7 @@ app.on('browser-window-created', (_event, win) => {
             appUpdateTitle: text('#app-update-title'),
             appUpdateVersions: text('#app-update-version-line'),
             downloadAction: document.querySelector('#app-update-download')?.textContent?.trim() || '',
-            heroStats: [...document.querySelectorAll('.stat')].map((stat) => stat.textContent.replace(/\s+/g, ' ').trim()),
+            heroStats: [...document.querySelectorAll('.stat')].map((stat) => stat.textContent.replace(/\\s+/g, ' ').trim()),
             updateStatus: text('.status.update'),
             platform: document.body.dataset.platform || '',
             footer: text('#platform-label'),
@@ -168,9 +168,10 @@ app.on('browser-window-created', (_event, win) => {
       assert(state.appUpdateVersions.includes('999.0.0'), 'App update version line missing latest version');
       assert(state.downloadAction === 'Download Update (DMG)', 'App update download action missing');
       assert(
-        state.heroStats.some((stat) => stat.includes('01') && stat.includes('UPDATE READY')),
-        `Expected an UPDATE READY hero stat, got ${JSON.stringify(state.heroStats)}`
+        !state.heroStats.some((stat) => /UPDATE/i.test(stat)),
+        `Update count must not be shown in the hero, got ${JSON.stringify(state.heroStats)}`
       );
+      assert(state.heroStats.length === 2, `Expected 2 hero stats, got ${JSON.stringify(state.heroStats)}`);
       assert(state.updateStatus === 'UPDATE AVAILABLE', `Unexpected plugin status: ${state.updateStatus}`);
       assert(state.platform === 'mac', `Unexpected platform: ${state.platform}`);
       assert(/^Built for Apple Silicon Mac \(M-series\)$/.test(state.footer), `Unexpected footer: ${state.footer}`);

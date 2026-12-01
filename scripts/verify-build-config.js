@@ -115,7 +115,8 @@ if (background) {
 
   check('DMG wordmark is drawn in the upper area', countPixels(200, 460, 50, 108, 400) > 200);
   check('DMG white dotted arrow spans the icon gap', countPixels(258, 406, 184, 218, 600) > 60);
-  check('DMG caption is drawn at the bottom', countPixels(150, 510, 368, 396, 90) > 200);
+  check('DMG KYROlll 0001 serial line is drawn at the bottom', countPixels(150, 510, 368, 396, 90) > 200);
+  check('DMG serial line is pure white on black', countPixels(150, 510, 368, 396, 750) > 40);
 }
 check('fallback catalog exists', fs.existsSync(path.join(ROOT, 'resources', 'catalog.fallback.json')));
 check('app-managed plug-in package directory exists', fs.existsSync(path.join(ROOT, 'resources', 'plugins')));

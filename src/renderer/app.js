@@ -136,12 +136,12 @@ function renderChip() {
 function renderHero() {
   const plugins = snapshot?.plugins || [];
   const installed = plugins.filter((plugin) => plugin.status !== 'not-installed').length;
-  const updates = plugins.filter((plugin) => plugin.status === 'update-available').length;
 
+  // Updates run automatically, so the hero deliberately shows no update
+  // counter or "n updates ready" badge.
   $('#hero-stats').innerHTML = [
     { value: String(plugins.length).padStart(2, '0'), label: 'In catalog' },
     { value: String(installed).padStart(2, '0'), label: 'Installed' },
-    { value: String(updates).padStart(2, '0'), label: updates === 1 ? 'UPDATE READY' : 'UPDATES READY' },
   ]
     .map(
       (stat) => `

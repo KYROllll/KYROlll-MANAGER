@@ -5,8 +5,8 @@
  *
  * The installer window is 660x420 pt with the app icon at (180, 200) and the
  * /Applications link at (480, 200). This draws a pure black plate, the
- * KYROlll wordmark, a white dotted arrow between the two icon slots and a
- * small caption, then writes:
+ * KYROlll wordmark in the upper area, a white dotted arrow between the two
+ * icon slots and the KYROlll 0001 serial line in the lower area, then writes:
  *   build/dmg-background.png     (660x420, 1x)
  *   build/dmg-background@2x.png  (1320x840, Retina)
  *
@@ -89,9 +89,9 @@ function html(scale) {
     position: absolute; left: 50%; bottom: ${px(30)};
     transform: translateX(-50%);
     font-size: ${px(12)};
+    font-weight: 500;
     letter-spacing: ${px(2.6)};
-    text-transform: uppercase;
-    color: rgba(255, 255, 255, 0.62);
+    color: #ffffff;
     white-space: nowrap;
   }
 </style>
@@ -102,7 +102,7 @@ function html(scale) {
     <div class="rule"></div>
     <div class="arrow"></div>
     <div class="arrow-head"></div>
-    <div class="caption">Drag to Applications to Install</div>
+    <div class="caption">KYROlll 0001</div>
   </div>
 </body>
 </html>`;

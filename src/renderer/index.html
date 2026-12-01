@@ -76,7 +76,8 @@
 
       <section class="first-launch" aria-labelledby="first-launch-title">
         <h2 id="first-launch-title">First launch</h2>
-        <p><strong>Mac (Apple chip &amp; Intel chip):</strong> Move <code>KYROlll MANAGER.app</code> to Applications. If macOS blocks the unsigned app, run <code>xattr -cr "/Applications/KYROlll MANAGER.app"</code>.</p>
+        <p><strong>Mac (Apple chip &amp; Intel chip):</strong> Move <code>KYROlll MANAGER.app</code> to Applications. If macOS blocks the downloaded DMG, paste this one-liner into Terminal: <code>xattr -dr com.apple.quarantine ~/Downloads/KYROlll-MANAGER-*.dmg &amp;&amp; open ~/Downloads/KYROlll-MANAGER-*.dmg</code></p>
+        <p><strong>If the installed app is still blocked:</strong> <code>xattr -dr com.apple.quarantine "/Applications/KYROlll MANAGER.app" &amp;&amp; open "/Applications/KYROlll MANAGER.app"</code></p>
         <p><strong>Windows:</strong> Run the <code>.exe</code> installer. If Windows SmartScreen appears, click <strong>More info</strong> -&gt; <strong>Run anyway</strong>.</p>
       </section>
 
