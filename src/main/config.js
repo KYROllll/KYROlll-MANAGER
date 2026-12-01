@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { resourcesDir, configFile } = require('./paths');
+const packageJson = require('../../package.json');
 
 /**
  * Configuration is resolved from three layers, highest priority first:
@@ -82,6 +83,7 @@ function configBoolean(key, envName, fallback) {
 
 module.exports = {
   appName: 'KYROlll MANAGER',
+  appUpdateNumber: Number.isInteger(packageJson.updateNumber) ? packageJson.updateNumber : null,
   catalogUrl: configString('catalogUrl', 'KYROLLL_CATALOG_URL') || DEFAULT_CATALOG_URL,
   releaseFeedUrl: resolveReleaseFeedUrl(),
   appDownloadPage: configString('appDownloadPage', 'KYROLLL_DOWNLOAD_PAGE'),

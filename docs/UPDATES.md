@@ -145,11 +145,15 @@ npm run smoke:live-update    # real OS folders: 1.3.0 → catalog version (opt-i
 
 The app version comes from `package.json`. The release feed is
 `https://api.github.com/repos/KYROllll/KYROlll-MANAGER/releases/latest`.
+Every app release also carries an explicit integer `updateNumber` (1.0.0 = 1,
+1.0.1 = 2, …) next to the version, so a build can be recognised as newer even
+when the version string is reused.
 
-1. Bump the app version:
+1. Bump the app version and its update number:
 
    ```bash
    npm version 1.1.0 --no-git-tag-version
+   # then set "updateNumber" in package.json to the next integer
    ```
 
 2. Build the three installers:
@@ -169,6 +173,7 @@ The app version comes from `package.json`. The release feed is
 4. Update `catalog.json` / `resources/catalog.fallback.json`:
 
    - `app.latestVersion` → `1.1.0`
+   - `app.updateNumber` → the same integer as `package.json`
    - `app.releasedAt`, `app.releaseNotes`
    - `app.downloads.macArm64`, `macIntel`, `win` → the new asset names,
      `size` and `sha256`

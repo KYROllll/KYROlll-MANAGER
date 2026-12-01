@@ -26,6 +26,29 @@ function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+function releaseNumber(release) {
+  return catalog.normalizeUpdateNumber(release && release.updateNumber);
+}
+
+/**
+ * Compare two app releases ({ latestVersion, updateNumber }).
+ * The semantic version decides first; the explicit update number breaks ties,
+ * so a re-released build with the same version string still counts as newer.
+ * Returns 1 if candidate is newer, -1 if older, 0 if identical.
+ */
+function compareAppReleases(candidate, current) {
+  const versionDiff = compareVersions(
+    (candidate && candidate.latestVersion) || null,
+    (current && current.latestVersion) || null
+  );
+  if (versionDiff !== 0) return versionDiff;
+  const a = releaseNumber(candidate);
+  const b = releaseNumber(current);
+  if (a === null || b === null) return 0;
+  if (a === b) return 0;
+  return a > b ? 1 : -1;
+}
+
 function notesFromBody(body) {
   if (typeof body !== 'string') return [];
   return body
@@ -62,6 +85,7 @@ function normalizeReleaseFeed(raw) {
 
   return catalog.normalizeApp({
     latestVersion: raw.tag_name || raw.name,
+    updateNumber: raw.updateNumber ?? raw.buildNumber,
     releasedAt: raw.published_at || null,
     releaseNotes: notesFromBody(raw.body),
     downloads,
@@ -69,7 +93,11 @@ function normalizeReleaseFeed(raw) {
   });
 }
 
-async function check(currentVersion) {
+async function check(currentVersion, currentUpdateNumber = null) {
+  const current = {
+    latestVersion: currentVersion || null,
+    updateNumber: catalog.normalizeUpdateNumber(currentUpdateNumber),
+  };
   let feed = null;
   let feedError = null;
 
@@ -88,7 +116,7 @@ async function check(currentVersion) {
 
   const catalogApp = catalog.getState()?.catalog?.app || null;
   let latest = feed;
-  if (!latest || (catalogApp && compareVersions(catalogApp.latestVersion, latest.latestVersion) > 0)) {
+  if (!latest || (catalogApp && compareAppReleases(catalogApp, latest) > 0)) {
     latest = catalogApp;
   }
 
@@ -96,7 +124,9 @@ async function check(currentVersion) {
     state = {
       info: {
         currentVersion,
+        currentUpdateNumber: current.updateNumber,
         latestVersion: null,
+        updateNumber: null,
         updateAvailable: false,
         releaseNotes: [],
         downloadUrl: config.appDownloadPage || null,
@@ -116,8 +146,10 @@ async function check(currentVersion) {
   state = {
     info: {
       currentVersion,
+      currentUpdateNumber: current.updateNumber,
       latestVersion: latest.latestVersion,
-      updateAvailable: compareVersions(latest.latestVersion, currentVersion) > 0,
+      updateNumber: releaseNumber(latest),
+      updateAvailable: compareAppReleases(latest, current) > 0,
       releasedAt: latest.releasedAt || null,
       releaseNotes: latest.releaseNotes || [],
       downloadUrl: download?.url || releaseUrl,
@@ -140,4 +172,4 @@ function getState() {
   };
 }
 
-module.exports = { check, getState, normalizeReleaseFeed };
+module.exports = { check, getState, normalizeReleaseFeed, compareAppReleases };

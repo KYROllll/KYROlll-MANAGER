@@ -149,6 +149,12 @@ function normalizePlugin(raw, index) {
   };
 }
 
+/** An explicit, monotonically increasing app update number (1, 2, 3, …). */
+function normalizeUpdateNumber(value) {
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
 function normalizeApp(raw) {
   if (!isPlainObject(raw)) return null;
   const version =
@@ -163,6 +169,7 @@ function normalizeApp(raw) {
   return {
     name: typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : 'KYROlll MANAGER',
     latestVersion: version.replace(/^v/i, ''),
+    updateNumber: normalizeUpdateNumber(raw.updateNumber ?? raw.buildNumber),
     releasedAt: typeof raw.releasedAt === 'string' ? raw.releasedAt : typeof raw.published_at === 'string' ? raw.published_at : null,
     releaseNotes,
     changelog: releaseNotes,
@@ -286,6 +293,7 @@ module.exports = {
   normalizeCatalog,
   normalizePlugin,
   normalizeApp,
+  normalizeUpdateNumber,
   downloadFor,
   appDownloadFor,
 };

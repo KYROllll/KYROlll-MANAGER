@@ -4,9 +4,11 @@
   "channel": "stable",
   "app": {
     "name": "KYROlll MANAGER",
-    "latestVersion": "1.0.0",
-    "releasedAt": "2026-11-25",
+    "latestVersion": "1.0.1",
+    "updateNumber": 2,
+    "releasedAt": "2026-12-01",
     "releaseNotes": [
+      "App updates carry an explicit update number compared against the installed build",
       "Plug-ins delivered and managed inside the app — no standalone plug-in downloads",
       "Clean installers for Apple Silicon Mac (M-series), Intel Mac (Intel chip), and Windows",
       "Live catalog and release feed support",
@@ -16,19 +18,13 @@
     "downloadPage": "https://kyrolll.store",
     "downloads": {
       "macArm64": {
-        "url": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest/download/KYROlll-MANAGER-1.0.0-arm64.dmg",
-        "sha256": "98a7064881f48e01ed148975819219b4d90395cd94f8d1fb4f99fa695a0b9ab4",
-        "size": 101908858
+        "url": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest/download/KYROlll-MANAGER-1.0.1-arm64.dmg"
       },
       "macIntel": {
-        "url": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest/download/KYROlll-MANAGER-1.0.0-x64.dmg",
-        "sha256": "d9af95a0ad93907568a028df1695cdbf0920e923886a0efef892a3aa5eb340b4",
-        "size": 106505223
+        "url": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest/download/KYROlll-MANAGER-1.0.1-x64.dmg"
       },
       "win": {
-        "url": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest/download/KYROlll-MANAGER-Setup-1.0.0.exe",
-        "sha256": "bc874d31778043700146aad6769668f63c3122261683aa53ccb0db191bd7462c",
-        "size": 89352601
+        "url": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest/download/KYROlll-MANAGER-Setup-1.0.1.exe"
       }
     }
   },

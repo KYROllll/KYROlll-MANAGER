@@ -172,6 +172,43 @@ check('plugin changelog present', normalized.plugins[0].releaseNotes.length > 0)
 check('app release metadata present', Boolean(normalized.app?.latestVersion), JSON.stringify(normalized.app));
 check('version comparison detects updates', compareVersions('1.3.0', '1.2.0') > 0);
 
+console.log('app update numbering');
+const { compareAppReleases } = require('../src/main/appUpdate');
+check('package.json is the 1.0.1 release', pkg.version === '1.0.1', pkg.version);
+check(
+  'package.json declares an explicit update number',
+  Number.isInteger(pkg.updateNumber) && pkg.updateNumber > 0,
+  String(pkg.updateNumber)
+);
+check(
+  'fallback app release carries the installed update number',
+  normalized.app?.updateNumber === pkg.updateNumber,
+  String(normalized.app?.updateNumber)
+);
+check(
+  'repository app release carries the installed update number',
+  repositoryNormalized?.app?.updateNumber === pkg.updateNumber,
+  String(repositoryNormalized?.app?.updateNumber)
+);
+check(
+  'catalog app release advertises the packaged version',
+  normalized.app?.latestVersion === pkg.version && repositoryNormalized?.app?.latestVersion === pkg.version,
+  `${normalized.app?.latestVersion} / ${repositoryNormalized?.app?.latestVersion}`
+);
+check('version comparison detects 1.0.0 → 1.0.1', compareVersions('1.0.1', '1.0.0') > 0);
+check(
+  'app update comparison detects 1.0.0 → 1.0.1',
+  compareAppReleases({ latestVersion: '1.0.1', updateNumber: 2 }, { latestVersion: '1.0.0', updateNumber: 1 }) > 0
+);
+check(
+  'app update comparison treats a newer update number alone as an update',
+  compareAppReleases({ latestVersion: '1.0.1', updateNumber: 3 }, { latestVersion: '1.0.1', updateNumber: 2 }) > 0
+);
+check(
+  'app update comparison reports no update at 1.0.1',
+  compareAppReleases({ latestVersion: '1.0.1', updateNumber: 2 }, { latestVersion: '1.0.1', updateNumber: 2 }) === 0
+);
+
 console.log('repository catalog');
 const releaseRoot = 'https://github.com/KYROllll/KYROlll-MANAGER/releases/latest/download/';
 const plugin = repositoryNormalized?.plugins?.[0];

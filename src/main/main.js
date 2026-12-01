@@ -46,6 +46,7 @@ async function buildSnapshot() {
     dirs: { ...pluginDirs },
     stateFile: installedState.stateFile(),
     appVersion: app.getVersion(),
+    appUpdateNumber: config.appUpdateNumber,
     appUpdate: updateState.info,
     appUpdateSource: updateState.source,
     appUpdateError: updateState.error,
@@ -56,7 +57,7 @@ async function buildSnapshot() {
 /** Refresh the plugin catalog and the app release feed together. */
 async function refreshAll() {
   await catalog.refresh();
-  await appUpdate.check(app.getVersion());
+  await appUpdate.check(app.getVersion(), config.appUpdateNumber);
   return buildSnapshot();
 }
 
@@ -305,7 +306,7 @@ function registerIpc() {
   ipcMain.handle('hub:cancel-install', (_event, runId) => ({ cancelled: installer.cancel(runId) }));
 
   ipcMain.handle('hub:check-app-update', async () => {
-    await appUpdate.check(app.getVersion());
+    await appUpdate.check(app.getVersion(), config.appUpdateNumber);
     return buildSnapshot();
   });
 
@@ -490,7 +491,7 @@ if (!app.requestSingleInstanceLock()) {
     }
     await catalog.init();
     // The bundled catalog is instant; only a remote release feed delays this.
-    if (!config.releaseFeedUrl) await appUpdate.check(app.getVersion());
+    if (!config.releaseFeedUrl) await appUpdate.check(app.getVersion(), config.appUpdateNumber);
     registerIpc();
     buildMenu();
     createWindow();

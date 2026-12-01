@@ -30,6 +30,14 @@ let appDownload = null;
 const dismissedAppUpdates = new Set();
 const notifiedAppUpdates = new Set();
 
+/* An app release is identified by version + explicit update number, so a
+   re-released build with the same version string is still a new update. */
+function appReleaseKey(update) {
+  if (!update) return '';
+  const version = update.latestVersion || '';
+  return update.updateNumber != null ? `${version}#${update.updateNumber}` : version;
+}
+
 const $ = (selector) => document.querySelector(selector);
 
 function escapeHtml(value) {
@@ -252,13 +260,14 @@ function renderAppDownloadState(update) {
 function renderAppUpdate() {
   const section = $('#app-update');
   const update = snapshot?.appUpdate;
-  if (!update || !update.updateAvailable || dismissedAppUpdates.has(update.latestVersion)) {
+  const releaseKey = appReleaseKey(update);
+  if (!update || !update.updateAvailable || dismissedAppUpdates.has(releaseKey)) {
     section.hidden = true;
     return;
   }
 
   // A newer release resets any finished download from the previous version.
-  if (appDownload?.version && appDownload.version !== update.latestVersion) appDownload = null;
+  if (appDownload?.version && appDownload.version !== releaseKey) appDownload = null;
 
   section.hidden = false;
   $('#app-update-version-line').textContent = `v${update.currentVersion} → v${update.latestVersion}`;
@@ -277,9 +286,10 @@ function renderAppUpdate() {
 
 function maybeNotifyAppUpdate() {
   const update = snapshot?.appUpdate;
-  if (!update || !update.updateAvailable || dismissedAppUpdates.has(update.latestVersion)) return;
-  if (notifiedAppUpdates.has(update.latestVersion)) return;
-  notifiedAppUpdates.add(update.latestVersion);
+  const releaseKey = appReleaseKey(update);
+  if (!update || !update.updateAvailable || dismissedAppUpdates.has(releaseKey)) return;
+  if (notifiedAppUpdates.has(releaseKey)) return;
+  notifiedAppUpdates.add(releaseKey);
   showToast(`${update.latestVersion} of KYROlll MANAGER is available.`);
 }
 
@@ -317,7 +327,7 @@ async function openAppUpdate() {
     received: 0,
     total: update.size || 0,
     file: null,
-    version: update.latestVersion,
+    version: appReleaseKey(update),
   };
   renderAppDownloadState(update);
 
@@ -329,7 +339,7 @@ async function openAppUpdate() {
       api.openExternal(url);
       return;
     }
-    appDownload = { status: 'error', error: result?.error || 'Download failed.', version: update.latestVersion };
+    appDownload = { status: 'error', error: result?.error || 'Download failed.', version: appReleaseKey(update) };
     renderAppDownloadState(update);
     showToast(result?.error || 'Could not download the installer.');
     return;
@@ -341,7 +351,7 @@ async function openAppUpdate() {
     received: result.size || 0,
     total: result.size || 0,
     file: result.file,
-    version: update.latestVersion,
+    version: appReleaseKey(update),
   };
   renderAppDownloadState(update);
   showToast(`KYROlll MANAGER ${update.latestVersion} installer saved to Downloads.`);
@@ -814,7 +824,7 @@ document.addEventListener('click', (event) => {
       if (appDownload?.file) api.revealFile(appDownload.file);
       break;
     case 'dismiss-app-update':
-      if (snapshot?.appUpdate?.latestVersion) dismissedAppUpdates.add(snapshot.appUpdate.latestVersion);
+      if (snapshot?.appUpdate?.latestVersion) dismissedAppUpdates.add(appReleaseKey(snapshot.appUpdate));
       renderAppUpdate();
       break;
     case 'refresh':
