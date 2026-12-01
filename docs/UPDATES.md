@@ -149,6 +149,9 @@ Every app release also carries an explicit integer `updateNumber` (1.0.0 = 1,
 1.0.1 = 2, …) next to the version, so a build can be recognised as newer even
 when the version string is reused.
 
+Releasing is a push to `main`. `.github/workflows/release.yml` does the build,
+the upload and the catalog update for you.
+
 1. Bump the app version and its update number:
 
    ```bash
@@ -156,39 +159,68 @@ when the version string is reused.
    # then set "updateNumber" in package.json to the next integer
    ```
 
-2. Build the three installers:
+2. Run the checks locally, then commit and push:
 
    ```bash
-   npm run dist:all
-   ```
-
-   Outputs:
-
-   - `release/KYROlll-MANAGER-1.1.0-arm64.dmg` (Apple Silicon)
-   - `release/KYROlll-MANAGER-1.1.0-x64.dmg` (Intel)
-   - `release/KYROlll-MANAGER-Setup-1.1.0.exe` (Windows)
-
-3. Create a GitHub release tagged `v1.1.0` and attach those three files.
-
-4. Update `catalog.json` / `resources/catalog.fallback.json`:
-
-   - `app.latestVersion` → `1.1.0`
-   - `app.updateNumber` → the same integer as `package.json`
-   - `app.releasedAt`, `app.releaseNotes`
-   - `app.downloads.macArm64`, `macIntel`, `win` → the new asset names,
-     `size` and `sha256`
-
-   The app prefers the GitHub release feed when it is newer than the catalog,
-   so the release is enough on its own; the catalog copy keeps offline starts
-   and mirrored hosts working.
-
-5. Commit and push:
-
-   ```bash
-   git add package.json package-lock.json catalog.json resources/catalog.fallback.json
+   npm run verify:build && npm test
+   git add package.json package-lock.json
    git commit -m "Release KYROlll MANAGER 1.1.0"
    git push origin main
    ```
+
+3. The workflow takes it from there:
+
+   - **Plan** (`node scripts/app-release-plan.js`) compares the version and
+     update number in `package.json` with both catalogs and with the assets on
+     the matching release. When everything already matches, the run stops —
+     that is what keeps the workflow's own catalog commit from starting
+     another build.
+   - **macOS** (`macos-latest`) runs `npm run verify:build` and
+     `npm run dist:mac`, producing
+     `KYROlll-MANAGER-<version>-arm64.dmg` (Apple Silicon) and
+     `KYROlll-MANAGER-<version>-x64.dmg` (Intel).
+   - **Windows** (`windows-latest`) runs `npm run verify:build` and
+     `npm run dist:win`, producing
+     `KYROlll-MANAGER-Setup-<version>.exe`.
+   - **Publish** hashes the three files, writes their real `size` and
+     `sha256` into `catalog.json` and `resources/catalog.fallback.json`
+     (`node scripts/sync-app-release-catalog.js`), then creates the
+     `v<version>` release when the tag is new — otherwise it keeps the
+     existing release and replaces its installers with `gh release upload
+     --clobber`.
+   - The catalog change is committed back to `main` with `[skip ci]` **after**
+     the assets are live, so no installed app ever sees a version whose
+     installer 404s.
+
+   Only `npm run verify:build` runs on the runners; the Electron smoke suites
+   (`npm test`, `npm run smoke:ui`) need a desktop session, so run them before
+   pushing.
+
+4. Re-releasing the same version (new `updateNumber`, e.g. a fix that keeps
+   1.1.0) needs no special handling: the tag already exists, so the workflow
+   replaces the three assets, rewrites the checksums and the new integer makes
+   the banner appear for installed builds.
+
+5. To publish an already-built installer set by hand (offline, or to repair a
+   release), use the same scripts the workflow calls:
+
+   ```bash
+   npm run dist:all
+   node scripts/sync-app-release-catalog.js \
+     --mac-arm64 release/KYROlll-MANAGER-1.1.0-arm64.dmg \
+     --mac-intel release/KYROlll-MANAGER-1.1.0-x64.dmg \
+     --win       release/KYROlll-MANAGER-Setup-1.1.0.exe
+   gh release create v1.1.0 --title "KYROlll MANAGER 1.1.0" --notes "..."
+   gh release upload v1.1.0 release/*.dmg release/*.exe --clobber
+   git add catalog.json resources/catalog.fallback.json
+   git commit -m "Pin the KYROlll MANAGER 1.1.0 installers"
+   git push origin main
+   ```
+
+   The catalog holds the app metadata the app falls back on offline. The app
+   prefers the GitHub release feed when it is newer than the catalog, so the
+   release is enough on its own; the catalog copy keeps offline starts and
+   mirrored hosts working.
 
 ### What the user sees
 

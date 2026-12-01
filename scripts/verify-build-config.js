@@ -41,6 +41,9 @@ check('Windows targets publish x64', build.win?.target?.every((t) => !t.arch || 
 // release publish and demand GH_TOKEN. The installer is uploaded as a workflow
 // artifact instead, so the script must opt out of publishing explicitly.
 check('Windows build does not publish implicitly', /--publish\s+never\b/.test(pkg.scripts?.['dist:win'] || ''), pkg.scripts?.['dist:win']);
+// The release workflow publishes the DMGs itself, so a CI build must never
+// let electron-builder create or patch a release on its own.
+check('macOS build does not publish implicitly', /--publish\s+never\b/.test(pkg.scripts?.['dist:mac'] || ''), pkg.scripts?.['dist:mac']);
 // The plug-in goes into the machine-wide VST3 folder, so the manager asks for
 // elevated rights when the account has them instead of failing on EPERM.
 check('Windows app requests elevated rights', build.win?.requestedExecutionLevel === 'highestAvailable', build.win?.requestedExecutionLevel);
@@ -143,6 +146,39 @@ check('DMG artwork takes the release update number from package.json', /pkg\.upd
 check('DMG artwork draws no divider rule', !/\.rule\b/.test(dmgArtwork));
 check('DMG artwork carries the Terminal one-liner', dmgArtwork.includes(terminalCommand));
 check('DMG Terminal one-liner matches docs/INSTALL.md', installDoc.includes(terminalCommand));
+
+console.log('app release automation');
+const releasePlanPath = path.join(ROOT, 'scripts', 'app-release-plan.js');
+const catalogSyncPath = path.join(ROOT, 'scripts', 'sync-app-release-catalog.js');
+const releaseWorkflowPath = path.join(ROOT, '.github', 'workflows', 'release.yml');
+const releasePlan = fs.existsSync(releasePlanPath) ? fs.readFileSync(releasePlanPath, 'utf8') : '';
+const catalogSync = fs.existsSync(catalogSyncPath) ? fs.readFileSync(catalogSyncPath, 'utf8') : '';
+const releaseWorkflow = fs.existsSync(releaseWorkflowPath) ? fs.readFileSync(releaseWorkflowPath, 'utf8') : '';
+check('release plan script exists', Boolean(releasePlan));
+check('catalog sync script exists', Boolean(catalogSync));
+check('release workflow exists', Boolean(releaseWorkflow));
+check('release workflow runs on pushes to main', /push:\s*\n\s*branches:\s*\n\s*-\s*main/.test(releaseWorkflow));
+check('release workflow may write releases', /permissions:\s*\n\s*contents:\s*write/.test(releaseWorkflow));
+// A catalog commit pushed by the workflow must never start another build.
+check('release workflow ignores its own catalog commit', /\[skip ci\]/.test(releaseWorkflow) && /github-actions\[bot\]/.test(releaseWorkflow));
+check('release workflow plans before building', /scripts\/app-release-plan\.js/.test(releaseWorkflow));
+check(
+  'release workflow builds both platforms',
+  /run: npm run dist:mac\b/.test(releaseWorkflow) && /run: npm run dist:win\b/.test(releaseWorkflow)
+);
+check(
+  'release workflow replaces the release installers',
+  /gh release upload[\s\S]{0,120}--clobber/.test(releaseWorkflow)
+);
+check('release workflow pins the catalog checksums', /scripts\/sync-app-release-catalog\.js/.test(releaseWorkflow));
+check(
+  'catalog sync writes both catalogs',
+  /catalog\.json/.test(catalogSync) && /catalog\.fallback\.json/.test(catalogSync)
+);
+check(
+  'release plan compares the catalog with the release assets',
+  /releases\/tags\//.test(releasePlan) && /sha256/.test(releasePlan)
+);
 check('fallback catalog exists', fs.existsSync(path.join(ROOT, 'resources', 'catalog.fallback.json')));
 check('app-managed plug-in package directory exists', fs.existsSync(path.join(ROOT, 'resources', 'plugins')));
 

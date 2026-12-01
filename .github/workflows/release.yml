@@ -1,0 +1,202 @@
+name: Publish app release
+
+# Turns a push to `main` into a finished GitHub release for the version in
+# package.json: the two macOS DMGs and the Windows NSIS installer are built,
+# uploaded to the `v<version>` release (assets replaced when the tag already
+# exists), and their real size + SHA-256 are written into `catalog.json` and
+# `resources/catalog.fallback.json`. That is exactly what an installed
+# KYROlll MANAGER needs to offer the update in-app.
+#
+# Guards against a publish loop:
+#   - the plan job stops when the release and both catalogs already describe
+#     the current build (scripts/app-release-plan.js), so no rebuild happens;
+#   - the catalog commit carries `[skip ci]` and the whole workflow ignores
+#     bot pushes.
+#
+# Installers are unsigned, so `CSC_IDENTITY_AUTO_DISCOVERY=false` keeps
+# electron-builder from hunting for a certificate the runners do not have.
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+concurrency:
+  group: app-release-main
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Plan the release
+    if: github.actor != 'github-actions[bot]' && !contains(github.event.head_commit.message, '[skip ci]')
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      tag: ${{ steps.plan.outputs.tag }}
+      version: ${{ steps.plan.outputs.version }}
+      update_number: ${{ steps.plan.outputs.update_number }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Decide whether this push needs new installers
+        id: plan
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_REPOSITORY: ${{ github.repository }}
+        run: node scripts/app-release-plan.js
+
+  macos:
+    name: macOS DMGs (Apple Silicon + Intel)
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: macos-latest
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check the build configuration
+        run: npm run verify:build
+
+      # `dist:mac` builds arm64 and x64 in one run; both DMGs are named
+      # KYROlll-MANAGER-<version>-<arch>.dmg by package.json.
+      - name: Build the DMGs
+        run: npm run dist:mac
+
+      - name: Upload the DMGs
+        uses: actions/upload-artifact@v4
+        with:
+          name: kyrolll-manager-macos
+          path: release/*.dmg
+          if-no-files-found: error
+          retention-days: 7
+
+  windows:
+    name: Windows installer (NSIS x64)
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: windows-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check the build configuration
+        run: npm run verify:build
+
+      - name: Build the NSIS installer
+        run: npm run dist:win
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: kyrolll-manager-windows
+          path: release/*.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish the GitHub release
+    needs: [plan, macos, windows]
+    if: needs.plan.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: ${{ needs.plan.outputs.tag }}
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Download the macOS DMGs
+        uses: actions/download-artifact@v4
+        with:
+          name: kyrolll-manager-macos
+          path: dist
+
+      - name: Download the Windows installer
+        uses: actions/download-artifact@v4
+        with:
+          name: kyrolll-manager-windows
+          path: dist
+
+      # Writes the sizes and checksums into both catalogs *before* the release
+      # is updated, so the files are consistent the moment they are committed.
+      - name: Pin the installer sizes and checksums
+        id: catalog
+        env:
+          RELEASE_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          node scripts/sync-app-release-catalog.js \
+            --mac-arm64 "dist/KYROlll-MANAGER-${VERSION}-arm64.dmg" \
+            --mac-intel "dist/KYROlll-MANAGER-${VERSION}-x64.dmg" \
+            --win "dist/KYROlll-MANAGER-Setup-${VERSION}.exe"
+
+      # A brand new version needs a new release; a rebuilt build with the same
+      # version (a new update number) keeps its tag and gets replaced assets.
+      - name: Create the release if the tag is new
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; replacing its installers."
+            exit 0
+          fi
+          node -e 'const c = require("./catalog.json"); const notes = c.app.releaseNotes || []; process.stdout.write(notes.map((note) => `- ${note}`).join("\n") + "\n");' > release-notes.md
+          gh release create "$TAG" \
+            --target "$GITHUB_SHA" \
+            --title "KYROlll MANAGER $VERSION" \
+            --notes-file release-notes.md
+
+      # Assets go up before the catalogs are committed: the app HEADs the
+      # installer on every check and would otherwise advertise a 404.
+      - name: Upload the installers
+        run: |
+          set -euo pipefail
+          gh release upload "$TAG" dist/*.dmg dist/*.exe --clobber
+
+      - name: Commit the catalog metadata
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add catalog.json resources/catalog.fallback.json
+          if git diff --cached --quiet; then
+            echo "Both catalogs already describe $VERSION; nothing to commit."
+            exit 0
+          fi
+          git commit -m "Pin the KYROlll MANAGER $VERSION installers and their checksums [skip ci]"
+          git pull --rebase origin main
+          git push origin HEAD:main

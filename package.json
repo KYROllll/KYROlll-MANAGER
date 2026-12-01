@@ -29,7 +29,7 @@
     "verify:payload": "node scripts/verify-plugin-payload.js",
     "test": "npm run verify:build && npm run verify:payload && npm run smoke && npm run smoke:update && npm run smoke:plugin-update && npm run smoke:plugin-remote && npm run smoke:app-download && npm run smoke:app-release && npm run smoke:app-missing",
     "dist": "npm run dist:mac",
-    "dist:mac": "electron-builder --mac --arm64 --x64",
+    "dist:mac": "electron-builder --mac --arm64 --x64 --publish never",
     "dist:mac:arm64": "electron-builder --mac --arm64",
     "dist:mac:intel": "electron-builder --mac --x64",
     "dist:win": "electron-builder --win --publish never",
