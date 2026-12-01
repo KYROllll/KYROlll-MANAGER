@@ -148,20 +148,34 @@ check('DMG artwork carries the Terminal one-liner', dmgArtwork.includes(terminal
 check('DMG Terminal one-liner matches docs/INSTALL.md', installDoc.includes(terminalCommand));
 
 console.log('app release automation');
-const releasePlanPath = path.join(ROOT, 'scripts', 'app-release-plan.js');
+const bumpPath = path.join(ROOT, 'scripts', 'bump-app-update-number.js');
 const catalogSyncPath = path.join(ROOT, 'scripts', 'sync-app-release-catalog.js');
 const releaseWorkflowPath = path.join(ROOT, '.github', 'workflows', 'release.yml');
-const releasePlan = fs.existsSync(releasePlanPath) ? fs.readFileSync(releasePlanPath, 'utf8') : '';
+const bump = fs.existsSync(bumpPath) ? fs.readFileSync(bumpPath, 'utf8') : '';
 const catalogSync = fs.existsSync(catalogSyncPath) ? fs.readFileSync(catalogSyncPath, 'utf8') : '';
 const releaseWorkflow = fs.existsSync(releaseWorkflowPath) ? fs.readFileSync(releaseWorkflowPath, 'utf8') : '';
-check('release plan script exists', Boolean(releasePlan));
+check('update number bump script exists', Boolean(bump));
 check('catalog sync script exists', Boolean(catalogSync));
 check('release workflow exists', Boolean(releaseWorkflow));
 check('release workflow runs on pushes to main', /push:\s*\n\s*branches:\s*\n\s*-\s*main/.test(releaseWorkflow));
 check('release workflow may write releases', /permissions:\s*\n\s*contents:\s*write/.test(releaseWorkflow));
-// A catalog commit pushed by the workflow must never start another build.
-check('release workflow ignores its own catalog commit', /\[skip ci\]/.test(releaseWorkflow) && /github-actions\[bot\]/.test(releaseWorkflow));
-check('release workflow plans before building', /scripts\/app-release-plan\.js/.test(releaseWorkflow));
+// A release commit pushed by the workflow must never start another build.
+check('release workflow ignores its own release commit', /\[skip ci\]/.test(releaseWorkflow) && /github-actions\[bot\]/.test(releaseWorkflow));
+// Two pushes must not build and publish the same update number in parallel.
+check('release workflow serialises releases', /concurrency:[\s\S]{0,80}group:\s*app-release-main/.test(releaseWorkflow));
+// Every push advances the update number, so the installed app sees a newer
+// build without a version bump.
+check(
+  'release workflow plans the next update number',
+  /bump-app-update-number\.js --dry-run/.test(releaseWorkflow)
+);
+const stampedBuilds = (releaseWorkflow.match(/bump-app-update-number\.js --to/g) || []).length;
+check('release workflow stamps the planned number into both builds', stampedBuilds >= 3, `${stampedBuilds} stamp step(s)`);
+check(
+  'update number bump covers package.json and both catalogs',
+  /package\.json/.test(bump) && /catalog\.json/.test(bump) && /catalog\.fallback\.json/.test(bump)
+);
+check('update number bump starts from the highest published number', /Math\.max/.test(bump));
 check(
   'release workflow builds both platforms',
   /run: npm run dist:mac\b/.test(releaseWorkflow) && /run: npm run dist:win\b/.test(releaseWorkflow)
@@ -172,12 +186,12 @@ check(
 );
 check('release workflow pins the catalog checksums', /scripts\/sync-app-release-catalog\.js/.test(releaseWorkflow));
 check(
-  'catalog sync writes both catalogs',
-  /catalog\.json/.test(catalogSync) && /catalog\.fallback\.json/.test(catalogSync)
+  'release workflow commits the bumped number with the catalogs',
+  /git add package\.json catalog\.json resources\/catalog\.fallback\.json/.test(releaseWorkflow)
 );
 check(
-  'release plan compares the catalog with the release assets',
-  /releases\/tags\//.test(releasePlan) && /sha256/.test(releasePlan)
+  'catalog sync writes both catalogs',
+  /catalog\.json/.test(catalogSync) && /catalog\.fallback\.json/.test(catalogSync)
 );
 check('fallback catalog exists', fs.existsSync(path.join(ROOT, 'resources', 'catalog.fallback.json')));
 check('app-managed plug-in package directory exists', fs.existsSync(path.join(ROOT, 'resources', 'plugins')));

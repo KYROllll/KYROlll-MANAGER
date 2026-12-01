@@ -145,77 +145,82 @@ npm run smoke:live-update    # real OS folders: 1.3.0 → catalog version (opt-i
 
 The app version comes from `package.json`. The release feed is
 `https://api.github.com/repos/KYROllll/KYROlll-MANAGER/releases/latest`.
-Every app release also carries an explicit integer `updateNumber` (1.0.0 = 1,
-1.0.1 = 2, …) next to the version, so a build can be recognised as newer even
-when the version string is reused.
+Every build also carries an explicit integer `updateNumber` next to the
+version. That integer is what an installed build compares itself against
+(`src/main/appUpdate.js`), so a rebuilt 1.0.1 counts as newer than an already
+installed 1.0.1.
 
-Releasing is a push to `main`. `.github/workflows/release.yml` does the build,
-the upload and the catalog update for you.
+**Every push to `main` publishes a new build.** `.github/workflows/release.yml`
+bumps the update number, builds, uploads and updates the catalogs for you, so
+there is no number to bump by hand and no release-page text to read: the app
+notices the higher number on its next check and offers the update.
 
-1. Bump the app version and its update number:
-
-   ```bash
-   npm version 1.1.0 --no-git-tag-version
-   # then set "updateNumber" in package.json to the next integer
-   ```
-
-2. Run the checks locally, then commit and push:
+1. Ship the change:
 
    ```bash
-   npm run verify:build && npm test
-   git add package.json package-lock.json
-   git commit -m "Release KYROlll MANAGER 1.1.0"
+   npm run verify:build && npm test && npm run smoke:ui
+   git add -A
+   git commit -m "Describe the change"
    git push origin main
    ```
 
-3. The workflow takes it from there:
+   A new version string is optional and independent of the update number:
 
-   - **Plan** (`node scripts/app-release-plan.js`) compares the version and
-     update number in `package.json` with both catalogs and with the assets on
-     the matching release. When everything already matches, the run stops —
-     that is what keeps the workflow's own catalog commit from starting
-     another build.
-   - **macOS** (`macos-latest`) runs `npm run verify:build` and
-     `npm run dist:mac`, producing
-     `KYROlll-MANAGER-<version>-arm64.dmg` (Apple Silicon) and
-     `KYROlll-MANAGER-<version>-x64.dmg` (Intel).
-   - **Windows** (`windows-latest`) runs `npm run verify:build` and
-     `npm run dist:win`, producing
+   ```bash
+   npm version 1.1.0 --no-git-tag-version   # commit package.json + lock too
+   ```
+
+2. The workflow takes it from there:
+
+   - **Plan** pins the current head of `main` and runs
+     `node scripts/bump-app-update-number.js --dry-run`: it reads the
+     `updateNumber` in `package.json` and both catalogs, takes the highest and
+     adds one.
+   - **macOS** / **Windows** check out that exact commit and stamp the planned
+     number with `node scripts/bump-app-update-number.js --to <n>`, so the
+     packaged app carries it. Then `npm run verify:build` and
+     `npm run dist:mac` / `npm run dist:win` produce
+     `KYROlll-MANAGER-<version>-arm64.dmg` (Apple Silicon),
+     `KYROlll-MANAGER-<version>-x64.dmg` (Intel) and
      `KYROlll-MANAGER-Setup-<version>.exe`.
-   - **Publish** hashes the three files, writes their real `size` and
-     `sha256` into `catalog.json` and `resources/catalog.fallback.json`
-     (`node scripts/sync-app-release-catalog.js`), then creates the
-     `v<version>` release when the tag is new — otherwise it keeps the
-     existing release and replaces its installers with `gh release upload
-     --clobber`.
-   - The catalog change is committed back to `main` with `[skip ci]` **after**
-     the assets are live, so no installed app ever sees a version whose
-     installer 404s.
+   - **Publish** uploads the three installers to the `v<version>` release
+     (replacing the assets when the tag exists), hashes them, and writes their
+     real `size` and `sha256` into `catalog.json` and
+     `resources/catalog.fallback.json` (`node scripts/sync-app-release-catalog.js`).
+     It then commits `package.json`, both catalogs and the redrawn DMG plate as
+     **one** commit with `[skip ci]`.
+   - That single commit is what raises the number the app sees, so the catalogs
+     and the assets can never disagree — nothing is committed before the
+     installers are live, and a failed run leaves both at the previous number.
+   - The release description stays at two lines on purpose; the update is
+     announced inside the app.
+   - Runs are serialised (`concurrency: app-release-main`), so two quick pushes
+     publish two numbers instead of racing, and the `[skip ci]` commit cannot
+     start another build.
 
    Only `npm run verify:build` runs on the runners; the Electron smoke suites
    (`npm test`, `npm run smoke:ui`) need a desktop session, so run them before
    pushing.
 
-4. Re-releasing the same version (new `updateNumber`, e.g. a fix that keeps
-   1.1.0) needs no special handling: the tag already exists, so the workflow
-   replaces the three assets, rewrites the checksums and the new integer makes
-   the banner appear for installed builds.
-
-5. To publish an already-built installer set by hand (offline, or to repair a
+3. To publish an already-built installer set by hand (offline, or to repair a
    release), use the same scripts the workflow calls:
 
    ```bash
+   node scripts/bump-app-update-number.js   # 2 → 3 in package.json + both catalogs
+   npm run dmg:background                   # the DMG plate names the new number
    npm run dist:all
    node scripts/sync-app-release-catalog.js \
-     --mac-arm64 release/KYROlll-MANAGER-1.1.0-arm64.dmg \
-     --mac-intel release/KYROlll-MANAGER-1.1.0-x64.dmg \
-     --win       release/KYROlll-MANAGER-Setup-1.1.0.exe
-   gh release create v1.1.0 --title "KYROlll MANAGER 1.1.0" --notes "..."
-   gh release upload v1.1.0 release/*.dmg release/*.exe --clobber
-   git add catalog.json resources/catalog.fallback.json
-   git commit -m "Pin the KYROlll MANAGER 1.1.0 installers"
+     --mac-arm64 release/KYROlll-MANAGER-1.0.1-arm64.dmg \
+     --mac-intel release/KYROlll-MANAGER-1.0.1-x64.dmg \
+     --win       release/KYROlll-MANAGER-Setup-1.0.1.exe
+   gh release upload v1.0.1 release/*.dmg release/*.exe --clobber
+   git add package.json catalog.json resources/catalog.fallback.json build
+   git commit -m "Publish KYROlll MANAGER 1.0.1 update 3 [skip ci]"
    git push origin main
    ```
+
+   `[skip ci]` keeps the repair from publishing yet another number; the next
+   normal push picks up from the number you just published.
 
    The catalog holds the app metadata the app falls back on offline. The app
    prefers the GitHub release feed when it is newer than the catalog, so the

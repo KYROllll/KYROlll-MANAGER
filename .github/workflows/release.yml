@@ -1,17 +1,25 @@
 name: Publish app release
 
-# Turns a push to `main` into a finished GitHub release for the version in
-# package.json: the two macOS DMGs and the Windows NSIS installer are built,
-# uploaded to the `v<version>` release (assets replaced when the tag already
-# exists), and their real size + SHA-256 are written into `catalog.json` and
-# `resources/catalog.fallback.json`. That is exactly what an installed
-# KYROlll MANAGER needs to offer the update in-app.
+# Every push to `main` becomes a new build, and every build gets its own
+# `updateNumber`. That integer is what an installed KYROlll MANAGER compares
+# itself against (src/main/appUpdate.js), so the app itself offers the update
+# on its next check — no version bump and no release-page reading needed.
 #
-# Guards against a publish loop:
-#   - the plan job stops when the release and both catalogs already describe
-#     the current build (scripts/app-release-plan.js), so no rebuild happens;
-#   - the catalog commit carries `[skip ci]` and the whole workflow ignores
-#     bot pushes.
+# One push does:
+#   1. plan    — reads the highest updateNumber in package.json and both
+#                catalogs, adds one, and pins the commit to build;
+#   2. macos   — stamps that number into its checkout, verifies, builds both
+#                DMGs and redraws the DMG plate for the new number;
+#   3. windows — stamps the same number into its checkout, verifies, builds the
+#                NSIS installer;
+#   4. publish — uploads the three installers, writes their real size + SHA-256
+#                into both catalogs, and commits package.json + both catalogs
+#                (and the redrawn plate) as ONE commit.
+#
+# Nothing is committed before the assets are live, so the catalog never
+# advertises a download that 404s or a checksum for a build it does not carry.
+# The workflow's own commit carries `[skip ci]` and bot pushes are ignored, so
+# publishing cannot loop.
 #
 # Installers are unsigned, so `CSC_IDENTITY_AUTO_DISCOVERY=false` keeps
 # electron-builder from hunting for a certificate the runners do not have.
@@ -24,46 +32,63 @@ on:
 permissions:
   contents: write
 
+# One release at a time: a second push waits for the run in flight instead of
+# building the same update number in parallel.
 concurrency:
   group: app-release-main
   cancel-in-progress: false
 
 jobs:
   plan:
-    name: Plan the release
+    name: Plan the next update number
     if: github.actor != 'github-actions[bot]' && !contains(github.event.head_commit.message, '[skip ci]')
     runs-on: ubuntu-latest
     outputs:
-      build: ${{ steps.plan.outputs.build }}
+      commit: ${{ steps.plan.outputs.commit }}
       tag: ${{ steps.plan.outputs.tag }}
       version: ${{ steps.plan.outputs.version }}
       update_number: ${{ steps.plan.outputs.update_number }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
           node-version: 20
 
-      - name: Decide whether this push needs new installers
+      # A queued run may start after an earlier run published its bump, so plan
+      # from the head of `main` at that moment and build exactly that commit.
+      - name: Decide the update number
         id: plan
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_REPOSITORY: ${{ github.repository }}
-        run: node scripts/app-release-plan.js
+        run: |
+          set -euo pipefail
+          git fetch --quiet origin main
+          git checkout --quiet --force --detach origin/main
+          update_number="$(node scripts/bump-app-update-number.js --dry-run)"
+          version="$(node -p 'require("./package.json").version')"
+          commit="$(git rev-parse HEAD)"
+          {
+            echo "commit=$commit"
+            echo "version=$version"
+            echo "tag=v$version"
+            echo "update_number=$update_number"
+          } >> "$GITHUB_OUTPUT"
+          echo "Planning $version update $update_number from $commit"
 
   macos:
     name: macOS DMGs (Apple Silicon + Intel)
     needs: plan
-    if: needs.plan.outputs.build == 'true'
     runs-on: macos-latest
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
-      - name: Check out the repository
+      - name: Check out the planned commit
         uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.commit }}
 
       - name: Set up Node
         uses: actions/setup-node@v4
@@ -74,8 +99,21 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # The packaged app carries this number, so it is stamped before anything
+      # is built. Only this checkout changes; the catalog is committed by the
+      # publish job once the installers are live.
+      - name: Stamp the update number
+        run: node scripts/bump-app-update-number.js --to "${{ needs.plan.outputs.update_number }}"
+
       - name: Check the build configuration
         run: npm run verify:build
+
+      # The plate names the release it ships. Cosmetic only, so a runner that
+      # cannot render it must not hold up the release.
+      - name: Redraw the DMG plate
+        timeout-minutes: 5
+        continue-on-error: true
+        run: npm run dmg:background
 
       # `dist:mac` builds arm64 and x64 in one run; both DMGs are named
       # KYROlll-MANAGER-<version>-<arch>.dmg by package.json.
@@ -90,14 +128,24 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Upload the DMG plate
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kyrolll-manager-dmg-plate
+          path: build/dmg-background*.png
+          if-no-files-found: ignore
+          retention-days: 7
+
   windows:
     name: Windows installer (NSIS x64)
     needs: plan
-    if: needs.plan.outputs.build == 'true'
     runs-on: windows-latest
     steps:
-      - name: Check out the repository
+      - name: Check out the planned commit
         uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.commit }}
 
       - name: Set up Node
         uses: actions/setup-node@v4
@@ -107,6 +155,9 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Stamp the update number
+        run: node scripts/bump-app-update-number.js --to "${{ needs.plan.outputs.update_number }}"
 
       - name: Check the build configuration
         run: npm run verify:build
@@ -125,20 +176,30 @@ jobs:
   publish:
     name: Publish the GitHub release
     needs: [plan, macos, windows]
-    if: needs.plan.outputs.build == 'true'
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       TAG: ${{ needs.plan.outputs.tag }}
       VERSION: ${{ needs.plan.outputs.version }}
+      UPDATE_NUMBER: ${{ needs.plan.outputs.update_number }}
     steps:
-      - name: Check out the repository
+      - name: Check out the planned commit
         uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.commit }}
+          # The metadata commit is rebased onto main before it is pushed, which
+          # needs the commit history.
+          fetch-depth: 0
 
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: npm
+
+      # `verify:build` loads the runner's path helpers, which need electron.
+      - name: Install dependencies
+        run: npm ci
 
       - name: Download the macOS DMGs
         uses: actions/download-artifact@v4
@@ -152,10 +213,19 @@ jobs:
           name: kyrolll-manager-windows
           path: dist
 
-      # Writes the sizes and checksums into both catalogs *before* the release
-      # is updated, so the files are consistent the moment they are committed.
+      - name: Download the DMG plate
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: kyrolll-manager-dmg-plate
+          path: build
+
+      - name: Stamp the update number
+        run: node scripts/bump-app-update-number.js --to "$UPDATE_NUMBER"
+
+      # Writes the sizes and checksums into both catalogs, which also carries
+      # the new update number, before the release is touched.
       - name: Pin the installer sizes and checksums
-        id: catalog
         env:
           RELEASE_REPOSITORY: ${{ github.repository }}
         run: |
@@ -165,38 +235,51 @@ jobs:
             --mac-intel "dist/KYROlll-MANAGER-${VERSION}-x64.dmg" \
             --win "dist/KYROlll-MANAGER-Setup-${VERSION}.exe"
 
-      # A brand new version needs a new release; a rebuilt build with the same
-      # version (a new update number) keeps its tag and gets replaced assets.
-      - name: Create the release if the tag is new
+      - name: Verify the release metadata
+        run: npm run verify:build
+
+      # The description stays minimal on purpose: the update is announced
+      # inside the app, not on the release page.
+      - name: Keep the release description short and current
         run: |
           set -euo pipefail
+          notes="release-notes.md"
+          {
+            printf 'KYROlll MANAGER %s — update %s\n\n' "$VERSION" "$UPDATE_NUMBER"
+            printf 'Delivered inside the app: KYROlll MANAGER offers this build on its next update check.\n'
+          } > "$notes"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG already exists; replacing its installers."
+            echo "Release $TAG already exists; refreshing its description."
+            gh release edit "$TAG" --title "KYROlll MANAGER $VERSION" --notes-file "$notes"
             exit 0
           fi
-          node -e 'const c = require("./catalog.json"); const notes = c.app.releaseNotes || []; process.stdout.write(notes.map((note) => `- ${note}`).join("\n") + "\n");' > release-notes.md
           gh release create "$TAG" \
-            --target "$GITHUB_SHA" \
+            --target "$(git rev-parse HEAD)" \
             --title "KYROlll MANAGER $VERSION" \
-            --notes-file release-notes.md
+            --notes-file "$notes"
 
       # Assets go up before the catalogs are committed: the app HEADs the
-      # installer on every check and would otherwise advertise a 404.
+      # installer on every check and must never be offered a 404 or a checksum
+      # that belongs to the previous build.
       - name: Upload the installers
         run: |
           set -euo pipefail
           gh release upload "$TAG" dist/*.dmg dist/*.exe --clobber
 
-      - name: Commit the catalog metadata
+      - name: Commit the new release metadata
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add catalog.json resources/catalog.fallback.json
+          git add package.json catalog.json resources/catalog.fallback.json \
+            build/dmg-background.png build/dmg-background@2x.png
           if git diff --cached --quiet; then
-            echo "Both catalogs already describe $VERSION; nothing to commit."
+            echo "Nothing to commit for $VERSION update $UPDATE_NUMBER."
             exit 0
           fi
-          git commit -m "Pin the KYROlll MANAGER $VERSION installers and their checksums [skip ci]"
-          git pull --rebase origin main
+          git commit -m "Publish KYROlll MANAGER $VERSION update $UPDATE_NUMBER [skip ci]"
+          git fetch --quiet origin main
+          if [ "$(git rev-parse origin/main)" != "$(git rev-parse HEAD)" ]; then
+            git rebase origin/main
+          fi
           git push origin HEAD:main
