@@ -28,6 +28,7 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -41,7 +42,7 @@ concurrency:
 jobs:
   plan:
     name: Plan the next update number
-    if: github.actor != 'github-actions[bot]' && !contains(github.event.head_commit.message, '[skip ci]')
+    if: github.event_name == 'workflow_dispatch' || (github.actor != 'github-actions[bot]' && !contains(github.event.head_commit.message || '', '[skip ci]'))
     runs-on: ubuntu-latest
     outputs:
       commit: ${{ steps.plan.outputs.commit }}
