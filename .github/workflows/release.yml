@@ -296,7 +296,9 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package.json catalog.json resources/catalog.fallback.json \
+          # package-lock.json carries the same version stamp; staging it keeps
+          # the tree clean, which the rebase below requires.
+          git add package.json catalog.json resources/catalog.fallback.json package-lock.json \
             build/dmg-background.png build/dmg-background@2x.png
           if git diff --cached --quiet; then
             echo "Nothing to commit for $VERSION update $UPDATE_NUMBER."

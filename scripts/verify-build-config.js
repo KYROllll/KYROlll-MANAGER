@@ -260,6 +260,12 @@ check(
   'release workflow commits the bumped number with the catalogs',
   /git add package\.json catalog\.json resources\/catalog\.fallback\.json/.test(releaseWorkflow)
 );
+// The bump also stamps package-lock.json. Leaving it unstaged makes the
+// rebase onto main fail with "cannot rebase: You have unstaged changes".
+check(
+  'release workflow commits the bumped lockfile version',
+  /git add[^\n]*package-lock\.json/.test(releaseWorkflow)
+);
 // A run that waited in the queue must not overwrite a newer build's assets.
 check(
   'release workflow refuses to republish an older number',
