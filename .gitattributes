@@ -1,0 +1,3 @@
+# The DMG helper is run by bash, so its shebang must never be checked out with
+# CRLF — Windows clones would otherwise break the double-click install.
+*.command text eol=lf

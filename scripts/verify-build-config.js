@@ -11,6 +11,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { execFileSync } = require('node:child_process');
 const { readPng } = require('./lib/png');
 
 const ROOT = path.join(__dirname, '..');
@@ -84,11 +85,40 @@ check(
   ),
   (build.dmg?.contents || []).map((item) => item.path).filter(Boolean).join(', ')
 );
+/**
+ * Read the executable bit Git records for a file.
+ *
+ * Windows checkouts do not materialise Unix permissions: `fs.statSync().mode`
+ * reports 0o666 for every file there, so checking the working-tree mode would
+ * fail the Windows release build for a platform detail. Git still tracks
+ * 100755 in the index on every host, so assert that instead.
+ */
+function gitMode(file) {
+  try {
+    const staged = execFileSync('git', ['ls-files', '--stage', '--', path.relative(ROOT, file)], {
+      cwd: ROOT,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    const mode = staged.trim().split(/\s+/)[0];
+    return /^100[0-7]{3}$/.test(mode || '') ? mode : null;
+  } catch {
+    return null;
+  }
+}
+
 check('DMG helper script exists', fs.existsSync(dmgHelperPath), 'build/Open KYROlll MANAGER.command');
 if (fs.existsSync(dmgHelperPath)) {
   const helper = fs.readFileSync(dmgHelperPath, 'utf8');
-  const mode = fs.statSync(dmgHelperPath).mode;
-  check('DMG helper script is executable', (mode & 0o111) !== 0, `mode ${(mode & 0o777).toString(8)}`);
+  if (process.platform === 'win32') {
+    check('DMG helper script keeps its executable bit in Git', gitMode(dmgHelperPath) === '100755', String(gitMode(dmgHelperPath)));
+  } else {
+    const mode = fs.statSync(dmgHelperPath).mode;
+    check('DMG helper script is executable', (mode & 0o111) !== 0, `mode ${(mode & 0o777).toString(8)}`);
+  }
+  // A CRLF checkout would give the script a `#!/bin/bash\r` shebang and break
+  // the double-click the plate promises, so pin the line endings.
+  check('DMG helper script uses LF line endings', !helper.includes('\r\n'));
   check('DMG helper script is a bash script', helper.startsWith('#!/bin/bash'));
   // One double-click must be all it takes: clear quarantine, then launch the
   // installed app — no arguments, no extra Terminal typing.
