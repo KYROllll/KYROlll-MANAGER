@@ -96,8 +96,8 @@ function html(scale) {
     color: #ffffff;
   }
   .plate { position: relative; width: ${px(WIDTH)}; height: ${px(HEIGHT)}; background: #000000; }
-  /* The app header's lockup: KYROlll wordmark + tracked-out MANAGER, white on
-     black at the same proportions. */
+  /* The brand lockup: KYROlll wordmark + tracked-out MANAGER in muted silver-gray
+     on black, matching the brand logo. */
   .logo {
     position: absolute; left: 50%; top: ${px(LOGO_Y)};
     display: flex; align-items: center; gap: ${px(20)};
@@ -108,7 +108,7 @@ function html(scale) {
     font-family: "SF Mono", Menlo, ui-monospace, monospace;
     font-size: ${px(16)}; font-weight: 700; line-height: 1;
     letter-spacing: ${px(5.4)}; margin-right: ${px(-5.4)};
-    text-transform: uppercase; color: #ffffff;
+    text-transform: uppercase; color: #a8a8a8;
   }
   /* White dotted arrow, vertically centred on the two icon slots. */
   .arrow {

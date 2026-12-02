@@ -334,6 +334,11 @@ check(
   'DMG artwork draws the KYROlll MANAGER lockup',
   /class="logo"/.test(dmgArtwork) && dmgArtwork.includes('MANAGER') && /font-weight:\s*700/.test(dmgArtwork)
 );
+check(
+  'DMG artwork renders MANAGER in muted silver-gray',
+  /\.manager\s*\{[\s\S]*?color:\s*#a8a8a8/i.test(dmgArtwork),
+  'expected #a8a8a8'
+);
 const rendererStyles = fs.existsSync(path.join(ROOT, 'src', 'renderer', 'styles.css'))
   ? fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'styles.css'), 'utf8')
   : '';
