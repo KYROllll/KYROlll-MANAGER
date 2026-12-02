@@ -71,7 +71,11 @@ check(
   Boolean(build.dmg?.background) && fs.existsSync(path.join(ROOT, build.dmg.background)),
   build.dmg?.background
 );
-const dmgHelperPath = path.join(ROOT, 'build', 'Open KYROlll MANAGER.command');
+const launcherScriptPath = path.join(ROOT, 'scripts', 'build-dmg-launcher.js');
+const launcherBundlePath = path.join(ROOT, 'build', 'Open KYROlll MANAGER.app');
+const launcherContents = path.join(launcherBundlePath, 'Contents');
+const launcherExecutablePath = path.join(launcherContents, 'MacOS', 'Open KYROlll MANAGER');
+const launcherIconPath = path.join(launcherContents, 'Resources', 'AppIcon.icns');
 check(
   'DMG contents place app and Applications link',
   Array.isArray(build.dmg?.contents) &&
@@ -79,51 +83,82 @@ check(
     build.dmg.contents.some((item) => item.type === 'link' && item.path === '/Applications')
 );
 check(
-  'DMG contents include the double-click helper script',
+  'DMG contents include the launch button app',
   (build.dmg?.contents || []).some(
-    (item) => item.type === 'file' && path.basename(item.path || '') === path.basename(dmgHelperPath)
+    (item) => item.type === 'file' && path.basename(item.path || '') === path.basename(launcherBundlePath)
   ),
   (build.dmg?.contents || []).map((item) => item.path).filter(Boolean).join(', ')
 );
-/**
- * Read the executable bit Git records for a file.
- *
- * Windows checkouts do not materialise Unix permissions: `fs.statSync().mode`
- * reports 0o666 for every file there, so checking the working-tree mode would
- * fail the Windows release build for a platform detail. Git still tracks
- * 100755 in the index on every host, so assert that instead.
- */
-function gitMode(file) {
+// A `.command` script is a white Terminal document in Finder, and ditto drops
+// the resource-fork icon it would need, so the launch trigger must be a bundle.
+check(
+  'DMG ships no .command helper',
+  !(build.dmg?.contents || []).some((item) => /\.command$/i.test(item.path || '')) &&
+    !fs.readdirSync(path.join(ROOT, 'build')).some((name) => name.endsWith('.command'))
+);
+
+// The bundle is generated from tracked sources, so rebuild it here: the checks
+// below then inspect exactly what the next macOS build will pack.
+check('DMG launch button generator exists', fs.existsSync(launcherScriptPath), 'scripts/build-dmg-launcher.js');
+if (fs.existsSync(launcherScriptPath)) {
   try {
-    const staged = execFileSync('git', ['ls-files', '--stage', '--', path.relative(ROOT, file)], {
-      cwd: ROOT,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    });
-    const mode = staged.trim().split(/\s+/)[0];
-    return /^100[0-7]{3}$/.test(mode || '') ? mode : null;
-  } catch {
-    return null;
+    execFileSync(process.execPath, [launcherScriptPath], { cwd: ROOT, stdio: ['ignore', 'ignore', 'pipe'] });
+  } catch (error) {
+    check('DMG launch button generator runs', false, String(error.stderr || error.message).trim().split('\n')[0]);
   }
 }
-
-check('DMG helper script exists', fs.existsSync(dmgHelperPath), 'build/Open KYROlll MANAGER.command');
-if (fs.existsSync(dmgHelperPath)) {
-  const helper = fs.readFileSync(dmgHelperPath, 'utf8');
-  if (process.platform === 'win32') {
-    check('DMG helper script keeps its executable bit in Git', gitMode(dmgHelperPath) === '100755', String(gitMode(dmgHelperPath)));
-  } else {
-    const mode = fs.statSync(dmgHelperPath).mode;
-    check('DMG helper script is executable', (mode & 0o111) !== 0, `mode ${(mode & 0o777).toString(8)}`);
-  }
-  // A CRLF checkout would give the script a `#!/bin/bash\r` shebang and break
-  // the double-click the plate promises, so pin the line endings.
-  check('DMG helper script uses LF line endings', !helper.includes('\r\n'));
-  check('DMG helper script is a bash script', helper.startsWith('#!/bin/bash'));
-  // One double-click must be all it takes: clear quarantine, then launch the
-  // installed app — no arguments, no extra Terminal typing.
-  check('DMG helper script clears the app quarantine flag', helper.includes('xattr -dr com.apple.quarantine /Applications/KYROlll*'));
-  check('DMG helper script opens the installed app', helper.includes('open "$APP"') && helper.includes('/Applications/KYROlll MANAGER.app'));
+check('DMG launch button bundle exists', fs.existsSync(launcherBundlePath), 'build/Open KYROlll MANAGER.app');
+const launcherPlist = fs.existsSync(path.join(launcherContents, 'Info.plist'))
+  ? fs.readFileSync(path.join(launcherContents, 'Info.plist'), 'utf8')
+  : '';
+check('DMG launch button carries an Info.plist', Boolean(launcherPlist));
+check(
+  'DMG launch button declares an application bundle',
+  /<key>CFBundlePackageType<\/key>\s*<string>APPL<\/string>/.test(launcherPlist)
+);
+check(
+  'DMG launch button runs its own executable',
+  /<key>CFBundleExecutable<\/key>\s*<string>Open KYROlll MANAGER<\/string>/.test(launcherPlist)
+);
+check(
+  'DMG launch button uses AppIcon.icns from its Resources',
+  /<key>CFBundleIconFile<\/key>\s*<string>AppIcon\.icns<\/string>/.test(launcherPlist) &&
+    fs.existsSync(launcherIconPath)
+);
+// Finder draws the bundle icon from Resources; that is what removes the last
+// white document icon from the installer window.
+const launcherIcon = fs.existsSync(launcherIconPath) ? fs.readFileSync(launcherIconPath) : null;
+const helperIconSource = path.join(ROOT, 'build', 'dmg-helper-icon.icns');
+check(
+  'DMG launch button icon is the branded .icns',
+  Boolean(launcherIcon) &&
+    launcherIcon.subarray(0, 4).toString('ascii') === 'icns' &&
+    fs.existsSync(helperIconSource) &&
+    launcherIcon.equals(fs.readFileSync(helperIconSource)),
+  launcherIcon && `${launcherIcon.length} bytes`
+);
+// A launcher, not a window: no Dock tile, it clears quarantine and opens the app.
+check(
+  'DMG launch button stays out of the Dock',
+  /<key>LSUIElement<\/key>\s*<true\/>/.test(launcherPlist)
+);
+const launcherRun = fs.existsSync(launcherExecutablePath) ? fs.readFileSync(launcherExecutablePath, 'utf8') : '';
+check('DMG launch button executable exists', Boolean(launcherRun));
+if (launcherRun) {
+  check('DMG launch button uses LF line endings', !launcherRun.includes('\r\n'));
+  check('DMG launch button is a bash script', launcherRun.startsWith('#!/bin/bash'));
+  // One click must be all it takes: clear quarantine, then launch the installed
+  // app — no arguments, no extra Terminal typing.
+  check('DMG launch button clears the app quarantine flag', launcherRun.includes('xattr -dr com.apple.quarantine /Applications/KYROlll*'));
+  check('DMG launch button opens the installed app', launcherRun.includes('open "$APP"') && launcherRun.includes('/Applications/KYROlll MANAGER.app'));
+}
+// Windows has no Unix permissions in the working tree, so assert the mode the
+// generator writes instead of the checked-out one.
+const launcherGenerator = fs.existsSync(launcherScriptPath) ? fs.readFileSync(launcherScriptPath, 'utf8') : '';
+check('DMG launch button generator marks the executable as runnable', /0o755/.test(launcherGenerator));
+if (process.platform !== 'win32' && fs.existsSync(launcherExecutablePath)) {
+  const mode = fs.statSync(launcherExecutablePath).mode;
+  check('DMG launch button executable is executable', (mode & 0o111) !== 0, `mode ${(mode & 0o777).toString(8)}`);
 }
 
 console.log('DMG design');
@@ -132,14 +167,16 @@ const dmgContents = build.dmg?.contents || [];
 const appSlot = dmgContents.find((item) => item.type === 'file') || {};
 const applicationsSlot = dmgContents.find((item) => item.type === 'link') || {};
 const helperSlot = dmgContents.find((item) => item.type === 'file' && item.path && item.path !== appSlot.path) || {};
-// 660x480 keeps every element (brand, icon row, helper, note, version footer)
-// inside one unscrolled Finder window.
+// 660x480 keeps every element (brand, icon row, launch button, caption,
+// version footer) inside one unscrolled Finder window, with 96 pt icons so the
+// labels never reach the artwork beneath them.
 check('DMG window is 660x480', dmgWindow.width === 660 && dmgWindow.height === 480);
-check('DMG icon size is 128', build.dmg?.iconSize === 128);
-check('DMG app icon sits at (180, 178)', appSlot.x === 180 && appSlot.y === 178);
-check('DMG Applications link sits at (480, 178)', applicationsSlot.x === 480 && applicationsSlot.y === 178);
-// The helper sits below the icon row, between the two labels and the footer.
-check('DMG helper sits below the icon row', helperSlot.x === 330 && helperSlot.y === 306, `${helperSlot.x}, ${helperSlot.y}`);
+check('DMG icon size is 96', build.dmg?.iconSize === 96);
+check('DMG app icon sits at (180, 155)', appSlot.x === 180 && appSlot.y === 155);
+check('DMG Applications link sits at (480, 155)', applicationsSlot.x === 480 && applicationsSlot.y === 155);
+// The launch button sits below the icon row, clear of the app labels and well
+// above the caption.
+check('DMG launch button sits at (330, 285)', helperSlot.x === 330 && helperSlot.y === 285, `${helperSlot.x}, ${helperSlot.y}`);
 // The helper is the unblock trigger, so it has to look like one: a branded
 // .icns attached to the script at build time rather than a generic document.
 const helperIconPath = path.join(ROOT, 'build', 'dmg-helper-icon.icns');
@@ -171,27 +208,18 @@ check(
   'DMG helper icon generator writes the tracked assets',
   helperIconScript.includes('dmg-helper-icon.png') && helperIconScript.includes('dmg-helper-icon.icns')
 );
-const stampScriptPath = path.join(ROOT, 'scripts', 'stamp-dmg-helper-icon.js');
-const stampScript = fs.existsSync(stampScriptPath) ? fs.readFileSync(stampScriptPath, 'utf8') : '';
-check('DMG helper icon stamp script exists', Boolean(stampScript));
-// macOS keeps per-file icons outside the file, so the helper is stamped right
-// before the DMG is packed; dmg-builder's ditto copy carries it into the image.
 check(
-  'DMG helper icon stamp attaches the icns resource',
-  /Rez/.test(stampScript) && /read 'icns' \(128\)/.test(stampScript)
+  'DMG launch button embeds the tracked helper icon',
+  launcherGenerator.includes('AppIcon.icns') && launcherGenerator.includes("path.join(ROOT, 'build', 'dmg-helper-icon.icns')")
 );
 check(
-  'DMG helper icon stamp marks the file as having a custom icon',
-  /SetFile/.test(stampScript) && /-a\W+.*[Cc]/.test(stampScript)
+  'macOS build assembles the launch button before packaging',
+  /^npm run dmg:launcher && electron-builder/.test(pkg.scripts?.['dist:mac'] || '')
 );
 check(
-  'DMG helper icon stamp targets the shipped helper',
-  stampScript.includes('Open KYROlll MANAGER.command') && stampScript.includes('dmg-helper-icon.icns')
-);
-check(
-  'macOS build stamps the helper icon before packaging',
-  /^npm run dmg:helper-icon && electron-builder/.test(pkg.scripts?.['dist:mac'] || ''),
-  pkg.scripts?.['dist:mac']
+  'launch button assembly runs in both architecture builds',
+  /^npm run dmg:launcher &&/.test(pkg.scripts?.['dist:mac:arm64'] || '') &&
+    /^npm run dmg:launcher &&/.test(pkg.scripts?.['dist:mac:intel'] || '')
 );
 check(
   'helper icon generator is runnable from npm',
@@ -228,24 +256,35 @@ if (background) {
     return count;
   }
 
-  check('DMG wordmark is drawn in the upper area', countPixels(200, 460, 44, 80, 400) > 200);
+  check('DMG wordmark is drawn in the upper area', countPixels(200, 460, 42, 72, 400) > 200);
   // The brand wordmark stands on its own: a hairline rule under it reads as an
-  // unwanted gray line on the black plate.
+  // unwanted gray line on the black plate. The band stops above the arrow.
   check(
     'DMG has no divider rule under the wordmark',
-    countPixels(60, 600, 92, 158, 8) === 0,
-    `${countPixels(60, 600, 92, 158, 8)} lit pixel(s)`
+    countPixels(60, 600, 88, 140, 8) === 0,
+    `${countPixels(60, 600, 88, 140, 8)} lit pixel(s)`
   );
-  // The helper slot is Finder's to fill, so the plate must stay black there.
-  check('DMG helper slot is clear', countPixels(244, 416, 230, 398, 8) === 0);
-  check('DMG white dotted arrow spans the icon gap', countPixels(258, 412, 160, 192, 600) > 60);
-  check('DMG names the launch helper in its note', countPixels(100, 560, 402, 418, 90) > 40);
-  // The Terminal one-liner is gone from the plate: the helper does that work,
-  // so the band under the note has to stay empty black.
+  // The launch button slot is Finder's to fill (icon plus label), so the plate
+  // must stay black there and the caption must start below it.
+  check('DMG launch button slot is clear', countPixels(260, 400, 230, 372, 8) === 0);
+  check(
+    'DMG caption clears the launch button label',
+    countPixels(60, 600, 358, 384, 8) === 0,
+    `${countPixels(60, 600, 358, 384, 8)} lit pixel(s)`
+  );
+  check('DMG white dotted arrow spans the icon gap', countPixels(248, 412, 143, 167, 600) > 60);
+  check('DMG names the launch button in its caption', countPixels(100, 560, 386, 404, 90) > 40);
+  // One line, fully inside the window: nothing is clipped at either edge.
+  check(
+    'DMG caption fits inside the window',
+    countPixels(0, 60, 386, 404, 8) === 0 && countPixels(600, 659, 386, 404, 8) === 0
+  );
+  // The Terminal one-liner is gone from the plate: the launch button does that
+  // work, so the band between the caption and the version line stays black.
   check(
     'DMG plate has no Terminal command box',
-    countPixels(60, 600, 420, 436, 8) === 0,
-    `${countPixels(60, 600, 420, 436, 8)} lit pixel(s)`
+    countPixels(60, 600, 408, 434, 8) === 0,
+    `${countPixels(60, 600, 408, 434, 8)} lit pixel(s)`
   );
   check('DMG release line is drawn at the bottom', countPixels(150, 510, 438, 456, 90) > 40);
   check('DMG release line is pure white on black', countPixels(150, 510, 438, 456, 750) > 20);
@@ -268,15 +307,15 @@ check(
 );
 check('DMG artwork takes the release version from package.json', /pkg\.version/.test(dmgArtwork));
 check('DMG artwork draws no divider rule', !/\.rule\b/.test(dmgArtwork));
-check('DMG artwork names the double-click helper', dmgArtwork.includes('Open KYROlll MANAGER.command'));
-// The helper clears quarantine itself, so the plate carries no command to
-// copy: no xattr line, no "paste the command" wording, no code pill.
+check('DMG artwork names the launch button app', dmgArtwork.includes('Open KYROlll MANAGER.app'));
+// The launch button clears quarantine itself, so the plate carries no command
+// to copy: no xattr line, no "paste the command" wording, no code pill.
 check(
   'DMG artwork carries no Terminal command to copy',
   !/xattr/.test(dmgArtwork) && !/paste the command/i.test(dmgArtwork) && !/\.command\s*\{/.test(dmgArtwork)
 );
-check('DMG artwork note points at the helper only', /Double-click/.test(dmgArtwork));
-check('docs/INSTALL.md documents the double-click helper', installDoc.includes('Open KYROlll MANAGER.command'));
+check('DMG artwork caption points at the launch button', /Blocked on first launch\?/.test(dmgArtwork));
+check('docs/INSTALL.md documents the launch button app', installDoc.includes('Open KYROlll MANAGER.app'));
 
 console.log('app release automation');
 const bumpPath = path.join(ROOT, 'scripts', 'bump-app-update-number.js');

@@ -6,6 +6,10 @@ release/
 # build/icon.png is a tracked source asset: electron-builder needs it for the
 # macOS and Windows icons, so a fresh clone and CI must have it too.
 
+# The DMG launch button is assembled from tracked sources by
+# `npm run dmg:launcher`; its icon lives in build/dmg-helper-icon.icns.
+/build/Open KYROlll MANAGER.app/
+
 # Test / smoke artifacts
 /tmp/
 

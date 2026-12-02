@@ -3,24 +3,26 @@
 /**
  * Render the KYROlll MANAGER DMG background.
  *
- * The installer window is 660x480 pt: the app icon sits at (180, 178), the
- * /Applications link at (480, 178), and the bundled launch helper
- * `Open KYROlll MANAGER.command` at (330, 306). This draws:
+ * The installer window is 660x480 pt with 96 pt icons: the app sits at
+ * (180, 155), the /Applications link at (480, 155), and the bundled launch
+ * button `Open KYROlll MANAGER.app` at (330, 285). This draws:
  *
  *   - a pure black plate (#000000, no gradient, no divider rule),
  *   - the authentic KYROlll wordmark (src/assets/kyrolll-wordmark.svg) at the
  *     top, so the installer uses the real brand mark rather than a look-alike
  *     system font,
- *   - a crisp white dotted arrow between the two icon slots,
- *   - one short line pointing at the helper for the case where macOS blocks the
- *     first launch — no Terminal command, the helper does that work, and
+ *   - a crisp white dotted arrow between the two top icon slots,
+ *   - one short caption under the launch button for the case where macOS
+ *     blocks the first launch — no Terminal command, the button does that work,
  *   - the release line at the bottom: the KYROlll wordmark plus the current
- *     version only (`v1.0.4`). The internal update generation is deliberately
- *     left out of the installer art.
+ *     version only. The internal update generation is deliberately left out of
+ *     the installer art.
  *
- * The vertical rhythm is: brand (42-82), icon row (114-242), helper slot
- * (242-370), note (402-418), release line (440-454). Everything is inside the
- * window, so nothing is clipped and the DMG never needs scrolling.
+ * The vertical rhythm keeps Finder's icon labels clear of every text band:
+ * brand (42-72), icon row (107-223 including the app label), launch button
+ * (237-357 including its label), caption (388-404), release line (440-454).
+ * Everything is inside the window, so nothing is clipped and the DMG never
+ * needs scrolling.
  *
  * It writes:
  *   build/dmg-background.png     (660x480, 1x)
@@ -43,16 +45,17 @@ const WIDTH = 660;
 const HEIGHT = 480;
 const LEFT_X = 180;
 const RIGHT_X = 480;
-const ICON_Y = 178;
-const ICON_SIZE = 128;
-const FOOTER_BOTTOM = 26;
+const ICON_Y = 155;
+const ICON_SIZE = 96;
+const CAPTION_Y = 388;
+const VERSION_Y = 440;
 
 // Keep the artwork in step with the build: the DMG names the release it ships.
 const pkg = require(path.join(ROOT, 'package.json'));
 const VERSION = pkg.version;
 
-// The helper script that ships inside the DMG (see build.dmg.contents).
-const HELPER_SCRIPT = 'Open KYROlll MANAGER.command';
+// The launch button that ships inside the DMG (see build.dmg.contents).
+const LAUNCHER = 'Open KYROlll MANAGER.app';
 
 /** Load the wordmark as a data URI; prefer the vector asset for crisp type. */
 function wordmarkSource() {
@@ -89,7 +92,7 @@ function html(scale) {
   .plate { position: relative; width: ${px(WIDTH)}; height: ${px(HEIGHT)}; background: #000000; }
   .wordmark {
     position: absolute; left: 50%; top: ${px(42)};
-    width: ${px(228)}; height: auto; display: block;
+    width: ${px(200)}; height: auto; display: block;
     transform: translateX(-50%);
   }
   /* White dotted arrow, vertically centred on the two icon slots. */
@@ -110,23 +113,22 @@ function html(scale) {
     border-right: ${px(3)} solid #ffffff;
     transform: rotate(45deg);
   }
-  /* Two elements only: the note for a blocked first launch, and the release
-     line. The pill with the Terminal one-liner is gone — the helper icon in
-     the slot above does that job with a single double-click. */
-  .footer {
-    position: absolute; left: 0; right: 0; bottom: ${px(FOOTER_BOTTOM)};
-    display: flex; flex-direction: column; align-items: center;
-    gap: ${px(22)};
-  }
-  .hint {
+  /* Two text elements only: the caption under the launch button, and the
+     release line. Both sit below Finder's icon labels, so no label can ever
+     cover them. */
+  .caption {
+    position: absolute; left: 0; right: 0; top: ${px(CAPTION_Y)};
+    text-align: center;
     font-size: ${px(11)}; line-height: ${px(16)};
     letter-spacing: ${px(0.1)};
     color: #b8b8b8; white-space: nowrap;
   }
-  .hint .file { color: #ffffff; font-weight: 600; }
+  .caption .file { color: #ffffff; font-weight: 600; }
   .version {
+    position: absolute; left: 50%; top: ${px(VERSION_Y)};
     display: flex; align-items: center; gap: ${px(8)};
     height: ${px(14)};
+    transform: translateX(-50%);
   }
   .version img { display: block; width: ${px(74)}; height: auto; }
   .version .release {
@@ -140,12 +142,10 @@ function html(scale) {
     <img class="wordmark" src="${wordmark}" alt="KYROlll" />
     <div class="arrow"></div>
     <div class="arrow-head"></div>
-    <div class="footer">
-      <div class="hint">Blocked on first launch? Double-click <span class="file">${escapeHtml(HELPER_SCRIPT)}</span> — it clears it and opens the app.</div>
-      <div class="version">
-        <img src="${wordmark}" alt="KYROlll" />
-        <span class="release">v${escapeHtml(VERSION)}</span>
-      </div>
+    <div class="caption">Blocked on first launch? Click <span class="file">${escapeHtml(LAUNCHER)}</span> — it clears it and starts the app.</div>
+    <div class="version">
+      <img src="${wordmark}" alt="KYROlll" />
+      <span class="release">v${escapeHtml(VERSION)}</span>
     </div>
   </div>
 </body>
@@ -189,7 +189,7 @@ async function main() {
   fs.writeFileSync(OUT, standard.toPNG());
   const size = standard.getSize();
   console.log(`wrote build/dmg-background.png (${size.width}x${size.height})`);
-  console.log(`version v${VERSION} · helper ${HELPER_SCRIPT}`);
+  console.log(`version v${VERSION} · launch button ${LAUNCHER}`);
 
   app.quit();
 }

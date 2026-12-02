@@ -4,16 +4,16 @@ The app is not notarized, so macOS may show **"KYROlll MANAGER is damaged and
 can't be opened"** or **"Apple could not verify…"** after the download. This is
 Gatekeeper's quarantine flag, not a damaged build.
 
-## Fastest route: the helper inside the installer
+## Fastest route: the launch button inside the installer
 
 1. Open the DMG and drag **KYROlll MANAGER.app** onto the **Applications**
    folder.
-2. Double-click **Open KYROlll MANAGER.command** — the black tile with the white
-   launch arrow, in the same installer window. It clears the quarantine flag
-   from the installed app and opens it.
+2. Click **Open KYROlll MANAGER.app** — the black tile with the white launch
+   arrow, in the same installer window. It clears the quarantine flag from the
+   installed app and opens it.
 
-The helper only runs `xattr` on the installed app and then opens it — nothing
-else on the system changes.
+The launch button only runs `xattr` on the installed app and then opens it —
+nothing else on the system changes.
 
 ## Or the one-line Terminal command
 
@@ -36,8 +36,8 @@ xattr -dr com.apple.quarantine ~/Downloads/KYROlll-MANAGER-*.dmg && open ~/Downl
 
 ## Notes
 
-- The helper and the commands remove only the `com.apple.quarantine` attribute
-  from the installed app or the downloaded file; they do not disable Gatekeeper
-  for the whole system.
-- If the app lives somewhere else, replace `/Applications` with that path.
-- All commands are single-line and safe to copy as-is.
+- The launch button and the commands remove only the `com.apple.quarantine`
+  attribute from the installed app or the downloaded file; they do not disable
+  Gatekeeper for the whole system.
+- If the launch button reports that KYROlll MANAGER is not in Applications, drag
+  the app onto the Applications folder first and click it again.

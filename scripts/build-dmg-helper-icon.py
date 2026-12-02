@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """Generate the custom icon for the DMG launch helper.
 
-`build/Open KYROlll MANAGER.command` is the double-clickable trigger that
-clears the quarantine flag and opens the installed app. Finder would otherwise
-draw it as a generic Terminal document, which reads like "edit this file" in the
-installer window. This renders a matching KYROlll tile instead: the same pure
-black rounded square as the app icon, with a white arrow breaking out of a
+`build/Open KYROlll MANAGER.app` is the launch button that clears the
+quarantine flag and opens the installed app. Its bundle icon is
+Contents/Resources/AppIcon.icns, copied from the .icns generated here: the same
+pure black rounded square as the app icon, with a white arrow breaking out of a
 window outline — a release/launch trigger at a glance.
 
 Output (both tracked, so CI and a fresh clone never need PIL):
