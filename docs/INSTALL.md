@@ -13,7 +13,8 @@ Gatekeeper's quarantine flag, not a damaged build.
    installed app and opens it.
 
 The launch button only runs `xattr` on the installed app and then opens it —
-nothing else on the system changes.
+nothing else on the system changes. It is not notarized either, so if macOS
+blocks it on the first click, right-click it and choose **Open** once.
 
 ## Or the one-line Terminal command
 
