@@ -215,7 +215,7 @@ notices the higher number on its next check and offers the update.
 
    ```bash
    node scripts/bump-app-update-number.js   # 3 → 4, version 1.0.3 → 1.0.4, in package.json + lock + both catalogs
-   npm run dmg:background                   # the DMG plate names the new version and number
+   npm run dmg:background                   # the DMG plate names the new version
    npm run dist:all
    node scripts/sync-app-release-catalog.js \
      --mac-arm64 release/KYROlll-MANAGER-1.0.4-arm64.dmg \

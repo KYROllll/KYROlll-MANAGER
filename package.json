@@ -70,19 +70,25 @@
       "background": "build/dmg-background.png",
       "window": {
         "width": 660,
-        "height": 420
+        "height": 520
       },
       "contents": [
         {
           "x": 180,
-          "y": 200,
+          "y": 180,
           "type": "file"
         },
         {
           "x": 480,
-          "y": 200,
+          "y": 180,
           "type": "link",
           "path": "/Applications"
+        },
+        {
+          "x": 330,
+          "y": 306,
+          "type": "file",
+          "path": "build/Open KYROlll MANAGER.command"
         }
       ],
       "iconSize": 128,

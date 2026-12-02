@@ -70,30 +70,52 @@ check(
   Boolean(build.dmg?.background) && fs.existsSync(path.join(ROOT, build.dmg.background)),
   build.dmg?.background
 );
+const dmgHelperPath = path.join(ROOT, 'build', 'Open KYROlll MANAGER.command');
 check(
   'DMG contents place app and Applications link',
   Array.isArray(build.dmg?.contents) &&
     build.dmg.contents.some((item) => item.type === 'file') &&
     build.dmg.contents.some((item) => item.type === 'link' && item.path === '/Applications')
 );
+check(
+  'DMG contents include the double-click helper script',
+  (build.dmg?.contents || []).some(
+    (item) => item.type === 'file' && path.basename(item.path || '') === path.basename(dmgHelperPath)
+  ),
+  (build.dmg?.contents || []).map((item) => item.path).filter(Boolean).join(', ')
+);
+check('DMG helper script exists', fs.existsSync(dmgHelperPath), 'build/Open KYROlll MANAGER.command');
+if (fs.existsSync(dmgHelperPath)) {
+  const helper = fs.readFileSync(dmgHelperPath, 'utf8');
+  const mode = fs.statSync(dmgHelperPath).mode;
+  check('DMG helper script is executable', (mode & 0o111) !== 0, `mode ${(mode & 0o777).toString(8)}`);
+  check('DMG helper script is a bash script', helper.startsWith('#!/bin/bash'));
+  // One double-click must be all it takes: clear quarantine, then launch the
+  // installed app — no arguments, no extra Terminal typing.
+  check('DMG helper script clears the app quarantine flag', helper.includes('xattr -dr com.apple.quarantine /Applications/KYROlll*'));
+  check('DMG helper script opens the installed app', helper.includes('open "$APP"') && helper.includes('/Applications/KYROlll MANAGER.app'));
+}
 
 console.log('DMG design');
 const dmgWindow = build.dmg?.window || {};
 const dmgContents = build.dmg?.contents || [];
 const appSlot = dmgContents.find((item) => item.type === 'file') || {};
 const applicationsSlot = dmgContents.find((item) => item.type === 'link') || {};
-check('DMG window is 660x420', dmgWindow.width === 660 && dmgWindow.height === 420);
+const helperSlot = dmgContents.find((item) => item.type === 'file' && item.path && item.path !== appSlot.path) || {};
+check('DMG window is 660x520', dmgWindow.width === 660 && dmgWindow.height === 520);
 check('DMG icon size is 128', build.dmg?.iconSize === 128);
-check('DMG app icon sits at (180, 200)', appSlot.x === 180 && appSlot.y === 200);
-check('DMG Applications link sits at (480, 200)', applicationsSlot.x === 480 && applicationsSlot.y === 200);
+check('DMG app icon sits at (180, 180)', appSlot.x === 180 && appSlot.y === 180);
+check('DMG Applications link sits at (480, 180)', applicationsSlot.x === 480 && applicationsSlot.y === 180);
+// The helper sits between the icon row and the footer, clear of both labels.
+check('DMG helper sits below the icon row', helperSlot.x === 330 && helperSlot.y === 306, `${helperSlot.x}, ${helperSlot.y}`);
 
 const backgroundPath = build.dmg?.background ? path.join(ROOT, build.dmg.background) : null;
 const retinaPath = backgroundPath ? backgroundPath.replace(/\.png$/i, '@2x.png') : null;
 const background = backgroundPath && fs.existsSync(backgroundPath) ? readPng(backgroundPath) : null;
 const retina = retinaPath && fs.existsSync(retinaPath) ? readPng(retinaPath) : null;
 
-check('DMG background is 660x420', Boolean(background) && background.width === 660 && background.height === 420, background && `${background.width}x${background.height}`);
-check('DMG Retina background exists at 1320x840', Boolean(retina) && retina.width === 1320 && retina.height === 840, retina && `${retina.width}x${retina.height}`);
+check('DMG background is 660x520', Boolean(background) && background.width === 660 && background.height === 520, background && `${background.width}x${background.height}`);
+check('DMG Retina background exists at 1320x1040', Boolean(retina) && retina.width === 1320 && retina.height === 1040, retina && `${retina.width}x${retina.height}`);
 
 if (background) {
   const corners = [
@@ -101,8 +123,8 @@ if (background) {
     ['top-right', background.width - 3, 2],
     ['bottom-left', 2, background.height - 3],
     ['bottom-right', background.width - 3, background.height - 3],
-    // Between the icon row and the footer block: black in the current layout.
-    ['centre', Math.round(background.width / 2), 300],
+    // Between the icon row and the helper slot: black in the current layout.
+    ['centre', Math.round(background.width / 2), 100],
   ];
   const lightCorners = corners.filter(([, x, y]) => background.pixel(x, y).reduce((a, b) => a + b, 0) > 6);
   check('DMG plate is pure black around the edges and centre', lightCorners.length === 0, lightCorners.map((c) => c[0]).join(', '));
@@ -117,19 +139,22 @@ if (background) {
     return count;
   }
 
-  check('DMG wordmark is drawn in the upper area', countPixels(200, 460, 40, 92, 400) > 200);
+  check('DMG wordmark is drawn in the upper area', countPixels(200, 460, 45, 85, 400) > 200);
   // The brand wordmark stands on its own: a hairline rule under it reads as an
   // unwanted gray line on the black plate.
   check(
     'DMG has no divider rule under the wordmark',
-    countPixels(60, 600, 96, 130, 8) === 0,
-    `${countPixels(60, 600, 96, 130, 8)} lit pixel(s)`
+    countPixels(60, 600, 96, 160, 8) === 0,
+    `${countPixels(60, 600, 96, 160, 8)} lit pixel(s)`
   );
-  check('DMG white dotted arrow spans the icon gap', countPixels(258, 406, 184, 218, 600) > 60);
-  check('DMG Terminal instruction is drawn above the command', countPixels(100, 560, 318, 340, 90) > 40);
-  check('DMG Terminal one-liner is drawn in white', countPixels(100, 560, 342, 382, 300) > 150);
-  check('DMG update number is drawn in the lower area', countPixels(150, 510, 384, 406, 90) > 40);
-  check('DMG update number is pure white on black', countPixels(150, 510, 384, 406, 750) > 20);
+  // The helper slot is Finder's to fill, so the plate must stay black there.
+  check('DMG helper slot is clear', countPixels(230, 430, 250, 390, 8) === 0);
+  check('DMG white dotted arrow spans the icon gap', countPixels(258, 412, 165, 195, 600) > 60);
+  check('DMG helper instruction is drawn above the command', countPixels(100, 560, 400, 416, 90) > 40);
+  check('DMG Terminal fallback line is drawn', countPixels(100, 560, 423, 440, 90) > 40);
+  check('DMG Terminal one-liner is drawn in white', countPixels(100, 560, 445, 482, 300) > 150);
+  check('DMG release line is drawn at the bottom', countPixels(150, 510, 488, 505, 90) > 40);
+  check('DMG release line is pure white on black', countPixels(150, 510, 488, 505, 750) > 20);
 }
 
 // The plate is generated from a script, so assert the artwork rules there too:
@@ -142,12 +167,20 @@ const installDoc = fs.existsSync(path.join(ROOT, 'docs', 'INSTALL.md'))
   : '';
 check('DMG artwork script exists', Boolean(dmgArtwork));
 check('DMG artwork uses the bundled KYROlll wordmark', /kyrolll-wordmark\.(svg|png)/.test(dmgArtwork));
-check('DMG artwork takes the release update number from package.json', /pkg\.updateNumber/.test(dmgArtwork));
+// The installer art is customer-facing branding, so the internal update
+// generation stays out of it: the footer carries the version only.
+check(
+  'DMG artwork keeps the update generation out of the footer',
+  !/updateNumber|UPDATE_NUMBER|padStart\(4|\.serial|\.generation\b/.test(dmgArtwork)
+);
 check('DMG artwork takes the release version from package.json', /pkg\.version/.test(dmgArtwork));
 check('DMG artwork draws no divider rule', !/\.rule\b/.test(dmgArtwork));
 check('DMG artwork carries the Terminal one-liner', dmgArtwork.includes(terminalCommand));
 check('DMG Terminal one-liner is a single short line', !/\n/.test(terminalCommand) && terminalCommand.length <= 64, `${terminalCommand.length} chars`);
 check('DMG Terminal one-liner matches docs/INSTALL.md', installDoc.includes(terminalCommand));
+check('DMG artwork names the double-click helper', dmgArtwork.includes('Open KYROlll MANAGER.command'));
+check('DMG artwork points to the online instructions', /kyrolll\.store/.test(dmgArtwork) && /docs\/INSTALL\.md/.test(dmgArtwork));
+check('docs/INSTALL.md documents the double-click helper', installDoc.includes('Open KYROlll MANAGER.command'));
 
 console.log('app release automation');
 const bumpPath = path.join(ROOT, 'scripts', 'bump-app-update-number.js');

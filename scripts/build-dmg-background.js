@@ -3,23 +3,26 @@
 /**
  * Render the KYROlll MANAGER DMG background.
  *
- * The installer window is 660x420 pt with the app icon at (180, 200) and the
- * /Applications link at (480, 200), both centred on y=200. This draws:
+ * The installer window is 660x520 pt: the app icon sits at (180, 180), the
+ * /Applications link at (480, 180), and the bundled helper script
+ * `Open KYROlll MANAGER.command` at (330, 320). This draws:
  *
  *   - a pure black plate (#000000, no gradient, no divider rule),
  *   - the authentic KYROlll wordmark (src/assets/kyrolll-wordmark.svg) at the
  *     top, so the installer uses the real brand mark rather than a look-alike
  *     system font,
  *   - a crisp white dotted arrow between the two icon slots,
- *   - one short Terminal one-liner that clears Gatekeeper's quarantine flag
- *     from the installed app, centred above the version/generation line so it
- *     is legible at a glance and quick to retype,
- *   - the current version (`1.0.<updateNumber>`) and the zero-padded update
- *     generation (package.json `updateNumber`) in the lower area.
+ *   - two short instruction lines that point at the double-clickable helper and
+ *     at the Terminal one-liner (also in docs/INSTALL.md and kyrolll.store),
+ *   - the same Terminal one-liner in a centred pill, so it can be retyped
+ *     without hunting for it, and
+ *   - the release line at the bottom: the KYROlll wordmark plus the current
+ *     version only (`v1.0.3`). The internal update generation is deliberately
+ *     left out of the installer art.
  *
  * It writes:
- *   build/dmg-background.png     (660x420, 1x)
- *   build/dmg-background@2x.png  (1320x840, Retina)
+ *   build/dmg-background.png     (660x520, 1x)
+ *   build/dmg-background@2x.png  (1320x1040, Retina)
  *
  * electron-builder combines the pair into a Retina TIFF via `tiffutil`, so the
  * black plate, arrow, wordmark and Terminal line stay crisp on every display.
@@ -35,16 +38,18 @@ const WORDMARK_PNG = path.join(ROOT, 'src', 'assets', 'kyrolll-wordmark.png');
 const OUT = path.join(ROOT, 'build', 'dmg-background.png');
 
 const WIDTH = 660;
-const HEIGHT = 420;
+const HEIGHT = 520;
 const LEFT_X = 180;
 const RIGHT_X = 480;
-const ICON_Y = 200;
+const ICON_Y = 180;
 const ICON_SIZE = 128;
 
 // Keep the artwork in step with the build: the DMG names the release it ships.
 const pkg = require(path.join(ROOT, 'package.json'));
-const UPDATE_NUMBER = String(Number.isInteger(pkg.updateNumber) ? pkg.updateNumber : 1).padStart(4, '0');
 const VERSION = pkg.version;
+
+// The helper script that ships inside the DMG (see build.dmg.contents).
+const HELPER_SCRIPT = 'Open KYROlll MANAGER.command';
 
 // The exact command from docs/INSTALL.md — one short line, copy/paste ready.
 const TERMINAL_COMMAND = 'xattr -dr com.apple.quarantine /Applications/KYROlll*';
@@ -105,18 +110,19 @@ function html(scale) {
     border-right: ${px(3)} solid #ffffff;
     transform: rotate(45deg);
   }
-  /* One compact footer: instruction, command, version/generation. Everything
-     sits inside the window, so nothing is clipped or needs scrolling. */
+  /* One compact footer: instructions, command, release line. Everything sits
+     inside the window, so nothing is clipped or needs scrolling. */
   .footer {
-    position: absolute; left: 0; right: 0; bottom: ${px(18)};
+    position: absolute; left: 0; right: 0; bottom: ${px(16)};
     display: flex; flex-direction: column; align-items: center;
     gap: ${px(10)};
   }
   .hint {
-    font-size: ${px(10)}; line-height: ${px(14)};
+    font-size: ${px(10)}; line-height: ${px(13)};
     letter-spacing: ${px(0.15)};
     color: #b3b3b3; white-space: nowrap;
   }
+  .hint .file { color: #ffffff; font-weight: 600; }
   .command {
     display: flex; align-items: center;
     padding: ${px(7)} ${px(18)};
@@ -130,16 +136,12 @@ function html(scale) {
     letter-spacing: 0;
     color: #ffffff; white-space: pre;
   }
-  .serial {
-    display: flex; align-items: center; gap: ${px(10)};
+  .version {
+    display: flex; align-items: center; gap: ${px(8)};
     height: ${px(14)};
   }
-  .serial img { display: block; width: ${px(74)}; height: auto; }
-  .serial .generation {
-    font-size: ${px(9)}; letter-spacing: ${px(3.2)};
-    color: #ffffff; line-height: 1;
-  }
-  .serial .release {
+  .version img { display: block; width: ${px(74)}; height: auto; }
+  .version .release {
     font-size: ${px(9)}; letter-spacing: ${px(1.4)};
     color: #9a9a9a; line-height: 1;
   }
@@ -151,11 +153,11 @@ function html(scale) {
     <div class="arrow"></div>
     <div class="arrow-head"></div>
     <div class="footer">
-      <div class="hint">Blocked after install? Paste this in Terminal and press Return:</div>
+      <div class="hint">Blocked after install? Double-click <span class="file">${escapeHtml(HELPER_SCRIPT)}</span> to clear it and open the app.</div>
+      <div class="hint">Or paste the command below — it is also at kyrolll.store / docs/INSTALL.md.</div>
       <div class="command"><code>${escapeHtml(TERMINAL_COMMAND)}</code></div>
-      <div class="serial">
+      <div class="version">
         <img src="${wordmark}" alt="KYROlll" />
-        <span class="generation">${UPDATE_NUMBER}</span>
         <span class="release">v${escapeHtml(VERSION)}</span>
       </div>
     </div>
@@ -188,8 +190,8 @@ async function main() {
   await app.whenReady();
 
   // Render the plate at 2x CSS pixels. `capturePage` may already return a
-  // higher device-pixel image on a Retina host, so normalise to exactly
-  // 1320x840 before downscaling the 1x plate from it.
+  // higher device-pixel image on a Retina host, so normalise to the exact
+  // Retina size before downscaling the 1x plate from it.
   const captured = await capture(2);
   const retina = captured.resize({ width: WIDTH * 2, height: HEIGHT * 2, quality: 'best' });
   const retinaSize = retina.getSize();
@@ -201,7 +203,7 @@ async function main() {
   fs.writeFileSync(OUT, standard.toPNG());
   const size = standard.getSize();
   console.log(`wrote build/dmg-background.png (${size.width}x${size.height})`);
-  console.log(`generation ${UPDATE_NUMBER} · version ${VERSION} · terminal command ${TERMINAL_COMMAND.length} chars`);
+  console.log(`version ${VERSION} · helper ${HELPER_SCRIPT} · terminal command ${TERMINAL_COMMAND.length} chars`);
 
   app.quit();
 }
