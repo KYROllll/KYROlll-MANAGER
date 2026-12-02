@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "updatedAt": "2026-12-02T12:54:09Z",
+  "updatedAt": "2026-12-02T17:19:09Z",
   "channel": "stable",
   "app": {
     "name": "KYROlll MANAGER",
@@ -17,19 +17,19 @@
     ],
     "downloads": {
       "macArm64": {
-        "url": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest/download/KYROlll-MANAGER-1.0.7-arm64.dmg",
-        "size": 130063679,
-        "sha256": "61c2b74a7ce20e9bc14530dd38acdec62a5a32639542a2147ad7640930e0bfe6"
+        "url": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest/download/KYROlll-MANAGER-1.0.8-arm64.dmg",
+        "size": 130073819,
+        "sha256": "290c767edde30cbcf6e70b2bbdd82a55690f2477f28519d90308f87754df09b1"
       },
       "macIntel": {
-        "url": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest/download/KYROlll-MANAGER-1.0.7-x64.dmg",
-        "size": 134701558,
-        "sha256": "50b56265424edb8b7b4eca5be37757e032348ed212620737d2f2f5cf8e29a335"
+        "url": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest/download/KYROlll-MANAGER-1.0.8-x64.dmg",
+        "size": 134708344,
+        "sha256": "46ef8cbbb6afa9a6ad5477ff15b15e3e6ca1f8f52865bb6a7c05d8662685438c"
       },
       "win": {
-        "url": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest/download/KYROlll-MANAGER-Setup-1.0.7.exe",
-        "size": 117285997,
-        "sha256": "ccdce1d98d5a98dba0a294dc0cec0cc46a39bd04e9cf560128fb58763dce89cd"
+        "url": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest/download/KYROlll-MANAGER-Setup-1.0.8.exe",
+        "size": 117286038,
+        "sha256": "8249b5a853ab42f6d27f614a72cb600daea0b802595e0a265a62f2cab9ef322e"
       }
     },
     "downloadPage": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest"
