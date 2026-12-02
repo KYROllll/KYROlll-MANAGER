@@ -482,18 +482,19 @@ async function checkForUpdatesFromMenu() {
       buttons: ['OK'],
       title: config.appName,
       message: `${config.appName} is up to date.`,
-      detail: `You are running version ${app.getVersion()}.`,
+      detail: `You are running version ${app.getVersion()}${update?.currentUpdateNumber != null ? ` (update ${update.currentUpdateNumber})` : ''}.`,
     });
     return;
   }
+  const release = `${config.appName} ${update.latestVersion}${update.updateNumber != null ? ` (update ${update.updateNumber})` : ''}`;
   const { response } = await dialog.showMessageBox(mainWindow, {
     type: 'info',
     buttons: ['Later', 'Download Update'],
     defaultId: 1,
     cancelId: 0,
     title: `${config.appName} update available`,
-    message: `${config.appName} ${update.latestVersion} is available.`,
-    detail: `You are running ${update.currentVersion}.`,
+    message: `${release} is available.`,
+    detail: `You are running ${update.currentVersion}${update.currentUpdateNumber != null ? ` (update ${update.currentUpdateNumber})` : ''}.`,
   });
   if (response !== 1) return;
 
@@ -502,7 +503,7 @@ async function checkForUpdatesFromMenu() {
       type: 'info',
       buttons: ['OK'],
       title: `${config.appName} update`,
-      message: `${config.appName} ${update.latestVersion} is still publishing.`,
+      message: `${release} is still publishing.`,
       detail:
         'The installer is not on the release server yet. KYROlll MANAGER will offer the in-app download here as soon as it is available.',
     });

@@ -11,10 +11,11 @@
  *     top, so the installer uses the real brand mark rather than a look-alike
  *     system font,
  *   - a crisp white dotted arrow between the two icon slots,
- *   - a short instruction plus the ready-to-copy macOS Terminal one-liner that
- *     clears the quarantine flag when Gatekeeper blocks the downloaded DMG,
- *   - the current update number (package.json `updateNumber`, zero padded) in
- *     the lower area.
+ *   - one short Terminal one-liner that clears Gatekeeper's quarantine flag
+ *     from the installed app, centred above the version/generation line so it
+ *     is legible at a glance and quick to retype,
+ *   - the current version (`1.0.<updateNumber>`) and the zero-padded update
+ *     generation (package.json `updateNumber`) in the lower area.
  *
  * It writes:
  *   build/dmg-background.png     (660x420, 1x)
@@ -43,10 +44,10 @@ const ICON_SIZE = 128;
 // Keep the artwork in step with the build: the DMG names the release it ships.
 const pkg = require(path.join(ROOT, 'package.json'));
 const UPDATE_NUMBER = String(Number.isInteger(pkg.updateNumber) ? pkg.updateNumber : 1).padStart(4, '0');
+const VERSION = pkg.version;
 
-// The exact command from docs/INSTALL.md — one line, copy/paste ready.
-const TERMINAL_COMMAND =
-  'xattr -dr com.apple.quarantine ~/Downloads/KYROlll-MANAGER-*.dmg && open ~/Downloads/KYROlll-MANAGER-*.dmg';
+// The exact command from docs/INSTALL.md — one short line, copy/paste ready.
+const TERMINAL_COMMAND = 'xattr -dr com.apple.quarantine /Applications/KYROlll*';
 
 /** Load the wordmark as a data URI; prefer the vector asset for crisp type. */
 function wordmarkSource() {
@@ -104,26 +105,28 @@ function html(scale) {
     border-right: ${px(3)} solid #ffffff;
     transform: rotate(45deg);
   }
+  /* One compact footer: instruction, command, version/generation. Everything
+     sits inside the window, so nothing is clipped or needs scrolling. */
   .footer {
-    position: absolute; left: 0; right: 0; bottom: ${px(20)};
+    position: absolute; left: 0; right: 0; bottom: ${px(18)};
     display: flex; flex-direction: column; align-items: center;
-    gap: ${px(9)};
+    gap: ${px(10)};
   }
   .hint {
-    font-size: ${px(10)}; line-height: ${px(13)};
+    font-size: ${px(10)}; line-height: ${px(14)};
     letter-spacing: ${px(0.15)};
     color: #b3b3b3; white-space: nowrap;
   }
   .command {
     display: flex; align-items: center;
-    padding: ${px(6)} ${px(16)};
+    padding: ${px(7)} ${px(18)};
     border: ${px(1)} solid rgba(255, 255, 255, 0.26);
     border-radius: ${px(6)};
     background: rgba(255, 255, 255, 0.05);
   }
   .command code {
     font-family: "SF Mono", "Menlo", "Monaco", ui-monospace, monospace;
-    font-size: ${px(9)}; line-height: ${px(15)};
+    font-size: ${px(10.5)}; line-height: ${px(16)};
     letter-spacing: 0;
     color: #ffffff; white-space: pre;
   }
@@ -132,9 +135,13 @@ function html(scale) {
     height: ${px(14)};
   }
   .serial img { display: block; width: ${px(74)}; height: auto; }
-  .serial span {
+  .serial .generation {
     font-size: ${px(9)}; letter-spacing: ${px(3.2)};
     color: #ffffff; line-height: 1;
+  }
+  .serial .release {
+    font-size: ${px(9)}; letter-spacing: ${px(1.4)};
+    color: #9a9a9a; line-height: 1;
   }
 </style>
 </head>
@@ -144,9 +151,13 @@ function html(scale) {
     <div class="arrow"></div>
     <div class="arrow-head"></div>
     <div class="footer">
-      <div class="hint">macOS blocked it? Paste this line into Terminal and press Return:</div>
+      <div class="hint">Blocked after install? Paste this in Terminal and press Return:</div>
       <div class="command"><code>${escapeHtml(TERMINAL_COMMAND)}</code></div>
-      <div class="serial"><img src="${wordmark}" alt="KYROlll" /><span>${UPDATE_NUMBER}</span></div>
+      <div class="serial">
+        <img src="${wordmark}" alt="KYROlll" />
+        <span class="generation">${UPDATE_NUMBER}</span>
+        <span class="release">v${escapeHtml(VERSION)}</span>
+      </div>
     </div>
   </div>
 </body>
@@ -190,7 +201,7 @@ async function main() {
   fs.writeFileSync(OUT, standard.toPNG());
   const size = standard.getSize();
   console.log(`wrote build/dmg-background.png (${size.width}x${size.height})`);
-  console.log(`generation ${UPDATE_NUMBER} · terminal command ${TERMINAL_COMMAND.length} chars`);
+  console.log(`generation ${UPDATE_NUMBER} · version ${VERSION} · terminal command ${TERMINAL_COMMAND.length} chars`);
 
   app.quit();
 }

@@ -1,13 +1,12 @@
 name: Publish app release
 
 # Every push to `main` becomes a new build, and every build gets its own
-# `updateNumber`. That integer is what an installed KYROlll MANAGER compares
-# itself against (src/main/appUpdate.js), so the app itself offers the update
-# on its next check — no version bump and no release-page reading needed.
-#
-# One push does:
-#   1. plan    — reads the highest updateNumber in package.json and both
-#                catalogs, adds one, and pins the commit to build;
+# `updateNumber`. The app version mirrors that number (`1.0.<n>`), so an
+# installed KYROlll MANAGER always compares a matching version + number pair
+# (src/main/appUpdate.js) and the release tag is unique. One push does:
+#   1. plan    — publishes the committed version if this number has no release
+#                yet, otherwise reads the highest updateNumber in package.json
+#                and both catalogs and adds one; pins the commit to build;
 #   2. macos   — stamps that number into its checkout, verifies, builds both
 #                DMGs and redraws the DMG plate for the new number;
 #   3. windows — stamps the same number into its checkout, verifies, builds the
@@ -44,6 +43,8 @@ jobs:
     name: Plan the next update number
     if: github.event_name == 'workflow_dispatch' || (github.actor != 'github-actions[bot]' && !contains(github.event.head_commit.message || '', '[skip ci]'))
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     outputs:
       commit: ${{ steps.plan.outputs.commit }}
       tag: ${{ steps.plan.outputs.tag }}
@@ -68,8 +69,17 @@ jobs:
           set -euo pipefail
           git fetch --quiet origin main
           git checkout --quiet --force --detach origin/main
-          update_number="$(node scripts/bump-app-update-number.js --dry-run)"
-          version="$(node -p 'require("./package.json").version')"
+          current_number="$(node -p 'const p = require("./package.json"); Number.isInteger(p.updateNumber) ? p.updateNumber : 0')"
+          current_version="$(node -p 'require("./package.json").version')"
+          # A committed version that has no release yet is published as-is (for
+          # example a numbering repair); otherwise move to the next number and
+          # its matching version 1.0.<n>.
+          if [ "$current_version" = "1.0.$current_number" ] && ! gh release view "v$current_version" >/dev/null 2>&1; then
+            update_number="$current_number"
+          else
+            update_number="$(node scripts/bump-app-update-number.js --dry-run)"
+          fi
+          version="1.0.$update_number"
           commit="$(git rev-parse HEAD)"
           {
             echo "commit=$commit"
@@ -211,7 +221,7 @@ jobs:
           git fetch --quiet origin main
           main_number="$(git show origin/main:package.json | node -e 'let raw = ""; process.stdin.on("data", (chunk) => { raw += chunk; }); process.stdin.on("end", () => process.stdout.write(String(JSON.parse(raw).updateNumber)));')"
           echo "main carries update number $main_number, this run publishes $UPDATE_NUMBER"
-          if [ "$main_number" -ge "$UPDATE_NUMBER" ]; then
+          if [ "$main_number" -gt "$UPDATE_NUMBER" ]; then
             echo "Refusing to republish update $UPDATE_NUMBER: main already has $main_number." >&2
             exit 1
           fi

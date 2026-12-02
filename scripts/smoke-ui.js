@@ -74,6 +74,7 @@ fs.writeFileSync(
       channel: 'stable',
       app: {
         latestVersion: '999.0.0',
+        updateNumber: 3,
         releasedAt: '2026-11-24',
         releaseNotes: ['UI smoke app note'],
         // A non-HTTP fixture keeps the smoke offline; the installer is still
@@ -168,6 +169,7 @@ app.on('browser-window-created', (_event, win) => {
       assert(state.removeButtons >= 1, 'Expected a remove control for the installed plugin');
       assert(state.appUpdateVisible, 'App update banner should be visible');
       assert(state.appUpdateVersions.includes('999.0.0'), 'App update version line missing latest version');
+      assert(state.appUpdateVersions.includes('UPDATE 3'), 'App update version line missing the update number');
       assert(state.downloadAction === 'Download Update (DMG)', 'App update download action missing');
       assert(
         !state.heroStats.some((stat) => /UPDATE/i.test(stat)),

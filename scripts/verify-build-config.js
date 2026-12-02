@@ -126,25 +126,27 @@ if (background) {
     `${countPixels(60, 600, 96, 130, 8)} lit pixel(s)`
   );
   check('DMG white dotted arrow spans the icon gap', countPixels(258, 406, 184, 218, 600) > 60);
-  check('DMG Terminal instruction is drawn above the command', countPixels(100, 560, 322, 344, 90) > 40);
-  check('DMG Terminal one-liner is drawn in white', countPixels(30, 630, 346, 380, 300) > 150);
-  check('DMG update number is drawn in the lower area', countPixels(150, 510, 380, 402, 90) > 40);
-  check('DMG update number is pure white on black', countPixels(150, 510, 380, 402, 750) > 20);
+  check('DMG Terminal instruction is drawn above the command', countPixels(100, 560, 318, 340, 90) > 40);
+  check('DMG Terminal one-liner is drawn in white', countPixels(100, 560, 342, 382, 300) > 150);
+  check('DMG update number is drawn in the lower area', countPixels(150, 510, 384, 406, 90) > 40);
+  check('DMG update number is pure white on black', countPixels(150, 510, 384, 406, 750) > 20);
 }
 
 // The plate is generated from a script, so assert the artwork rules there too:
 // authentic wordmark, current update number, no divider, Terminal one-liner.
 const dmgArtworkPath = path.join(ROOT, 'scripts', 'build-dmg-background.js');
 const dmgArtwork = fs.existsSync(dmgArtworkPath) ? fs.readFileSync(dmgArtworkPath, 'utf8') : '';
-const terminalCommand = 'xattr -dr com.apple.quarantine ~/Downloads/KYROlll-MANAGER-*.dmg && open ~/Downloads/KYROlll-MANAGER-*.dmg';
+const terminalCommand = 'xattr -dr com.apple.quarantine /Applications/KYROlll*';
 const installDoc = fs.existsSync(path.join(ROOT, 'docs', 'INSTALL.md'))
   ? fs.readFileSync(path.join(ROOT, 'docs', 'INSTALL.md'), 'utf8')
   : '';
 check('DMG artwork script exists', Boolean(dmgArtwork));
 check('DMG artwork uses the bundled KYROlll wordmark', /kyrolll-wordmark\.(svg|png)/.test(dmgArtwork));
 check('DMG artwork takes the release update number from package.json', /pkg\.updateNumber/.test(dmgArtwork));
+check('DMG artwork takes the release version from package.json', /pkg\.version/.test(dmgArtwork));
 check('DMG artwork draws no divider rule', !/\.rule\b/.test(dmgArtwork));
 check('DMG artwork carries the Terminal one-liner', dmgArtwork.includes(terminalCommand));
+check('DMG Terminal one-liner is a single short line', !/\n/.test(terminalCommand) && terminalCommand.length <= 64, `${terminalCommand.length} chars`);
 check('DMG Terminal one-liner matches docs/INSTALL.md', installDoc.includes(terminalCommand));
 
 console.log('app release automation');
@@ -176,6 +178,12 @@ check(
   /package\.json/.test(bump) && /catalog\.json/.test(bump) && /catalog\.fallback\.json/.test(bump)
 );
 check('update number bump starts from the highest published number', /Math\.max/.test(bump));
+// The version and the update number must never drift apart again.
+check('update number bump derives the version from the number', bump.includes('1.0.${updateNumber}'));
+check(
+  'release workflow derives the planned version from the update number',
+  releaseWorkflow.includes('version="1.0.$update_number"')
+);
 check(
   'release workflow builds both platforms',
   /run: npm run dist:mac\b/.test(releaseWorkflow) && /run: npm run dist:win\b/.test(releaseWorkflow)
@@ -254,11 +262,19 @@ check('version comparison detects updates', compareVersions('1.3.0', '1.2.0') > 
 
 console.log('app update numbering');
 const { compareAppReleases, installerCandidates, isInstallerUrl } = require('../src/main/appUpdate');
-check('package.json is the 1.0.1 release', pkg.version === '1.0.1', pkg.version);
 check(
   'package.json declares an explicit update number',
   Number.isInteger(pkg.updateNumber) && pkg.updateNumber > 0,
   String(pkg.updateNumber)
+);
+check(
+  'package.json version mirrors the update number (1.0.N)',
+  pkg.version === `1.0.${pkg.updateNumber}`,
+  `${pkg.version} / update ${pkg.updateNumber}`
+);
+check(
+  'package-lock.json mirrors the package version',
+  JSON.parse(fs.readFileSync(path.join(ROOT, 'package-lock.json'), 'utf8')).version === pkg.version
 );
 check(
   'fallback app release carries the installed update number',
@@ -275,18 +291,18 @@ check(
   normalized.app?.latestVersion === pkg.version && repositoryNormalized?.app?.latestVersion === pkg.version,
   `${normalized.app?.latestVersion} / ${repositoryNormalized?.app?.latestVersion}`
 );
-check('version comparison detects 1.0.0 → 1.0.1', compareVersions('1.0.1', '1.0.0') > 0);
+check('version comparison detects 1.0.2 → 1.0.3', compareVersions('1.0.3', '1.0.2') > 0);
 check(
-  'app update comparison detects 1.0.0 → 1.0.1',
-  compareAppReleases({ latestVersion: '1.0.1', updateNumber: 2 }, { latestVersion: '1.0.0', updateNumber: 1 }) > 0
+  'app update comparison detects 1.0.2 → 1.0.3',
+  compareAppReleases({ latestVersion: '1.0.3', updateNumber: 3 }, { latestVersion: '1.0.2', updateNumber: 2 }) > 0
 );
 check(
   'app update comparison treats a newer update number alone as an update',
-  compareAppReleases({ latestVersion: '1.0.1', updateNumber: 3 }, { latestVersion: '1.0.1', updateNumber: 2 }) > 0
+  compareAppReleases({ latestVersion: '1.0.3', updateNumber: 4 }, { latestVersion: '1.0.3', updateNumber: 3 }) > 0
 );
 check(
-  'app update comparison reports no update at 1.0.1',
-  compareAppReleases({ latestVersion: '1.0.1', updateNumber: 2 }, { latestVersion: '1.0.1', updateNumber: 2 }) === 0
+  'app update comparison reports no update at 1.0.3',
+  compareAppReleases({ latestVersion: '1.0.3', updateNumber: 3 }, { latestVersion: '1.0.3', updateNumber: 3 }) === 0
 );
 
 console.log('repository catalog');

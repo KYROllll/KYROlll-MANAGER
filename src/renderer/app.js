@@ -38,6 +38,16 @@ function appReleaseKey(update) {
   return update.updateNumber != null ? `${version}#${update.updateNumber}` : version;
 }
 
+/* Every in-app message names the exact release it is talking about, so the
+   banner, the notification toast and the download progress never disagree. */
+function appReleaseLabel(update) {
+  const version = update?.latestVersion || '';
+  if (!version) return 'KYROlll MANAGER';
+  return update.updateNumber != null
+    ? `KYROlll MANAGER ${version} (update ${update.updateNumber})`
+    : `KYROlll MANAGER ${version}`;
+}
+
 const $ = (selector) => document.querySelector(selector);
 
 function escapeHtml(value) {
@@ -231,14 +241,15 @@ function renderAppDownloadState(update) {
 
   if (appDownload?.status === 'running') {
     const percent = appDownloadPercent();
+    const release = appReleaseLabel(update);
     button.disabled = true;
     button.textContent = percent ? `Downloading ${percent}%` : 'Downloading…';
-    button.title = 'Downloading the installer inside KYROlll MANAGER…';
+    button.title = `Downloading ${release} inside KYROlll MANAGER…`;
     setReveal(false);
     progress.hidden = false;
     progress.textContent = appDownload.total
-      ? `Downloading to your computer · ${percent}% · ${formatSize(appDownload.received)} of ${formatSize(appDownload.total)}`
-      : `Downloading to your computer · ${percent}%${appDownload.received ? ` · ${formatSize(appDownload.received)}` : ''}`;
+      ? `Downloading ${release} to your computer · ${percent}% · ${formatSize(appDownload.received)} of ${formatSize(appDownload.total)}`
+      : `Downloading ${release} to your computer · ${percent}%${appDownload.received ? ` · ${formatSize(appDownload.received)}` : ''}`;
     return;
   }
 
@@ -248,7 +259,7 @@ function renderAppDownloadState(update) {
     button.title = 'Open the downloaded installer to finish the update';
     setReveal(true);
     progress.hidden = false;
-    progress.textContent = `Installer ready${appDownload.total ? ` · ${formatSize(appDownload.total)}` : ''} — click Install Update to open it.`;
+    progress.textContent = `${appReleaseLabel(update)} installer ready${appDownload.total ? ` · ${formatSize(appDownload.total)}` : ''} — click Install Update to open it.`;
     return;
   }
 
@@ -274,8 +285,8 @@ function renderAppDownloadState(update) {
     setReveal(false);
     progress.hidden = false;
     progress.textContent = installerUrl
-      ? `The ${update.latestVersion} installer is still publishing — check again in a moment.`
-      : `The ${update.latestVersion} installer for ${platformLabel()} is not published yet — check again in a moment.`;
+      ? `The ${appReleaseLabel(update)} installer is still publishing — check again in a moment.`
+      : `The ${appReleaseLabel(update)} installer for ${platformLabel()} is not published yet — check again in a moment.`;
     return;
   }
 
@@ -286,7 +297,7 @@ function renderAppDownloadState(update) {
   button.title = installerUrl || 'No download link has been published yet.';
   setReveal(false);
   progress.hidden = false;
-  progress.textContent = `Update ready to download — the ${appInstallerFormat()} installer downloads inside KYROlll MANAGER${update.size ? ` · ${formatSize(update.size)}` : ''}.`;
+  progress.textContent = `${appReleaseLabel(update)} is ready to download — the ${appInstallerFormat()} installer downloads inside KYROlll MANAGER${update.size ? ` · ${formatSize(update.size)}` : ''}.`;
 }
 
 function renderAppUpdate() {
@@ -302,7 +313,8 @@ function renderAppUpdate() {
   if (appDownload?.version && appDownload.version !== releaseKey) appDownload = null;
 
   section.hidden = false;
-  $('#app-update-version-line').textContent = `v${update.currentVersion} → v${update.latestVersion}`;
+  const rank = update.updateNumber != null ? ` · UPDATE ${update.updateNumber}` : '';
+  $('#app-update-version-line').textContent = `v${update.currentVersion} → v${update.latestVersion}${rank}`;
   $('#app-update-title').innerHTML = `${wordmark('brand-wordmark-img--inline')} MANAGER ${escapeHtml(update.latestVersion)} is available.`;
 
   const notes = Array.isArray(update.releaseNotes) ? update.releaseNotes : [];
@@ -322,7 +334,7 @@ function maybeNotifyAppUpdate() {
   if (!update || !update.updateAvailable || dismissedAppUpdates.has(releaseKey)) return;
   if (notifiedAppUpdates.has(releaseKey)) return;
   notifiedAppUpdates.add(releaseKey);
-  showToast(`${update.latestVersion} of KYROlll MANAGER is available.`);
+  showToast(`${appReleaseLabel(update)} is available.`);
 }
 
 async function recheckAppUpdate() {
@@ -341,14 +353,14 @@ async function recheckAppUpdate() {
     return;
   }
   if (!appInstallerUrl(next)) {
-    showToast(`No ${next.latestVersion} installer for ${platformLabel()} is published yet.`);
+    showToast(`No ${appReleaseLabel(next)} installer for ${platformLabel()} is published yet.`);
     return;
   }
   if (next.downloadAvailable !== false) {
     await openAppUpdate();
     return;
   }
-  showToast(`The KYROlll MANAGER ${next.latestVersion} installer is not published yet.`);
+  showToast(`The ${appReleaseLabel(next)} installer is not published yet.`);
 }
 
 async function openAppUpdate() {
@@ -361,7 +373,7 @@ async function openAppUpdate() {
       showToast(result?.error || 'Could not open the installer.');
       return;
     }
-    showToast(`Opening KYROlll MANAGER ${update.latestVersion} installer…`);
+    showToast(`Opening ${appReleaseLabel(update)} installer…`);
     return;
   }
   if (appDownload?.status === 'error' && appDownload.code === 'INSTALLER_UNAVAILABLE') {
@@ -378,7 +390,7 @@ async function openAppUpdate() {
   // clear status — the app never opens a browser or a raw GitHub page here.
   const installerUrl = appInstallerUrl(update);
   if (!installerUrl) {
-    const error = `The ${appInstallerFormat()} installer for ${platformLabel()} has not been published yet.`;
+    const error = `The ${appReleaseLabel(update)} ${appInstallerFormat()} installer for ${platformLabel()} has not been published yet.`;
     appDownload = {
       status: 'error',
       code: 'INSTALLER_UNAVAILABLE',
@@ -422,7 +434,7 @@ async function openAppUpdate() {
     version: appReleaseKey(update),
   };
   renderAppDownloadState(update);
-  showToast(`KYROlll MANAGER ${update.latestVersion} installer saved to Downloads.`);
+  showToast(`${appReleaseLabel(update)} installer saved to Downloads.`);
 }
 
 function actionLabel(plugin) {

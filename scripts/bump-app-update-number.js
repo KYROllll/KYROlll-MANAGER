@@ -3,12 +3,14 @@
 /**
  * Advances the release number an installed KYROlll MANAGER compares itself to.
  *
- * `src/main/appUpdate.js` treats a higher `updateNumber` on the same version as
- * a newer build, so every published build needs its own integer. The release
- * workflow bumps it on every push to `main`: this script writes the number into
- * `package.json` (which is packaged into the app) and into both catalogs, so
- * `npm run verify:build` sees the three files agree before anything is built
- * and the publish job commits them together with the new installers.
+ * The app version is derived from the update number: update 3 is version
+ * `1.0.3`, update 4 is `1.0.4`, and so on. `src/main/appUpdate.js` compares
+ * both, so a new update number always ships a new version string and a new
+ * release tag. The release workflow bumps it on every push to `main`: this
+ * script writes the number and version into `package.json` (packaged into the
+ * app), `package-lock.json` and both catalogs, so `npm run verify:build` sees
+ * the files agree before anything is built and the publish job commits them
+ * together with the new installers.
  *
  * Usage:
  *   node scripts/bump-app-update-number.js --dry-run   # print the next number
@@ -24,6 +26,12 @@ const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
 const CATALOGS = ['catalog.json', path.join('resources', 'catalog.fallback.json')];
+const LOCKFILE = 'package-lock.json';
+
+/** The published app version always mirrors the update number: 3 → 1.0.3. */
+function alignedVersion(updateNumber) {
+  return `1.0.${updateNumber}`;
+}
 
 function setOutput(name, value) {
   const file = process.env.GITHUB_OUTPUT;
@@ -86,9 +94,14 @@ function main() {
     return;
   }
 
-  // Replace only the top-level number and keep the file's formatting; it is
-  // read by humans and by electron-builder, and a rewrite would churn it.
-  const stampedPkg = pkgRaw.replace(/("updateNumber"\s*:\s*)\d+/, `$1${updateNumber}`);
+  const version = alignedVersion(updateNumber);
+
+  // Replace only the top-level number and version, keeping the file's
+  // formatting; it is read by humans and by electron-builder, and a rewrite
+  // would churn it.
+  const stampedPkg = pkgRaw
+    .replace(/("version"\s*:\s*")[^"]+(")/, `$1${version}$2`)
+    .replace(/("updateNumber"\s*:\s*)\d+/, `$1${updateNumber}`);
   if (stampedPkg !== pkgRaw) fs.writeFileSync(pkgPath, stampedPkg);
 
   const written = [];
@@ -96,12 +109,25 @@ function main() {
     const absolutePath = path.join(ROOT, relativePath);
     const doc = readJson(relativePath);
     if (!doc.app) throw new Error(`${relativePath} has no app block to bump`);
-    if (Number(doc.app.updateNumber) === updateNumber) continue;
-    doc.app = { ...doc.app, updateNumber };
+    const app = { ...doc.app, latestVersion: version, updateNumber };
+    if (JSON.stringify(app) === JSON.stringify(doc.app)) continue;
+    doc.app = app;
     // `updatedAt` belongs to the catalog sync in the publish job; this write is
     // local to the build until the installers are live.
     fs.writeFileSync(absolutePath, `${JSON.stringify(doc, null, 2)}\n`);
     written.push(relativePath);
+  }
+
+  const lockPath = path.join(ROOT, LOCKFILE);
+  if (fs.existsSync(lockPath)) {
+    const lock = readJson(LOCKFILE);
+    const rootPackage = lock.packages && lock.packages[''];
+    if (lock.version !== version || (rootPackage && rootPackage.version !== version)) {
+      lock.version = version;
+      if (rootPackage) rootPackage.version = version;
+      fs.writeFileSync(lockPath, `${JSON.stringify(lock, null, 2)}\n`);
+      written.push(LOCKFILE);
+    }
   }
 
   setOutput('update_number', String(updateNumber));
@@ -109,8 +135,8 @@ function main() {
 
   console.log(
     updateNumber === current
-      ? `update number already ${updateNumber}`
-      : `update number ${current} → ${updateNumber} (version ${pkg.version})`
+      ? `update number already ${updateNumber} (version ${version})`
+      : `update number ${current} → ${updateNumber} (version ${pkg.version} → ${version})`
   );
   if (written.length) console.log(`bumped ${written.join(', ')}`);
 }

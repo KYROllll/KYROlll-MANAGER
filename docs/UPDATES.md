@@ -143,12 +143,17 @@ npm run smoke:live-update    # real OS folders: 1.3.0 → catalog version (opt-i
 
 ## 2. Publish a higher app version
 
-The app version comes from `package.json`. The release feed is
+The app version and the update number move together: update `N` is version
+`1.0.N`, so update 3 is `1.0.3`, update 4 is `1.0.4`, and so on. That pair is
+written to `package.json`, `package-lock.json`, `catalog.json` and
+`resources/catalog.fallback.json` in one step, and the release tag is
+always `v1.0.N`.
+
+An installed build compares the version first and the `updateNumber` as a
+tie-breaker (`src/main/appUpdate.js`). Keeping them aligned means the in-app
+banner, the release tag and the installer filenames can never name different
+releases. The release feed is
 `https://api.github.com/repos/KYROllll/KYROlll-MANAGER/releases/latest`.
-Every build also carries an explicit integer `updateNumber` next to the
-version. That integer is what an installed build compares itself against
-(`src/main/appUpdate.js`), so a rebuilt 1.0.1 counts as newer than an already
-installed 1.0.1.
 
 **Every push to `main` publishes a new build.** `.github/workflows/release.yml`
 bumps the update number, builds, uploads and updates the catalogs for you, so
@@ -164,11 +169,9 @@ notices the higher number on its next check and offers the update.
    git push origin main
    ```
 
-   A new version string is optional and independent of the update number:
-
-   ```bash
-   npm version 1.1.0 --no-git-tag-version   # commit package.json + lock too
-   ```
+   If the commit carries a version with no release yet (for example this
+   numbering repair), the workflow publishes exactly that version and number
+   instead of skipping ahead, so its assets and catalogs match.
 
    Never put a skip marker such as `[skip ci]` in a commit message: GitHub
    skips the whole run for that push, so nothing is built or published. The
@@ -176,17 +179,18 @@ notices the higher number on its next check and offers the update.
 
 2. The workflow takes it from there:
 
-   - **Plan** pins the current head of `main` and runs
-     `node scripts/bump-app-update-number.js --dry-run`: it reads the
-     `updateNumber` in `package.json` and both catalogs, takes the highest and
-     adds one.
+   - **Plan** pins the current head of `main`. If the committed version
+     (`1.0.<updateNumber>`) has no `v<version>` release yet, it publishes that
+     number; otherwise it runs `node scripts/bump-app-update-number.js --dry-run`,
+     which reads the highest `updateNumber` in `package.json` and both catalogs
+     and adds one. The planned version is derived as `1.0.<n>`.
    - **macOS** / **Windows** check out that exact commit and stamp the planned
      number with `node scripts/bump-app-update-number.js --to <n>`, so the
-     packaged app carries it. Then `npm run verify:build` and
-     `npm run dist:mac` / `npm run dist:win` produce
-     `KYROlll-MANAGER-<version>-arm64.dmg` (Apple Silicon),
-     `KYROlll-MANAGER-<version>-x64.dmg` (Intel) and
-     `KYROlll-MANAGER-Setup-<version>.exe`.
+     packaged app carries both the number and its matching version. Then
+     `npm run verify:build` and `npm run dist:mac` / `npm run dist:win` produce
+     `KYROlll-MANAGER-1.0.<n>-arm64.dmg` (Apple Silicon),
+     `KYROlll-MANAGER-1.0.<n>-x64.dmg` (Intel) and
+     `KYROlll-MANAGER-Setup-1.0.<n>.exe`.
    - **Publish** uploads the three installers to the `v<version>` release
      (replacing the assets when the tag exists), hashes them, and writes their
      real `size` and `sha256` into `catalog.json` and
@@ -210,16 +214,16 @@ notices the higher number on its next check and offers the update.
    release), use the same scripts the workflow calls:
 
    ```bash
-   node scripts/bump-app-update-number.js   # 2 → 3 in package.json + both catalogs
-   npm run dmg:background                   # the DMG plate names the new number
+   node scripts/bump-app-update-number.js   # 3 → 4, version 1.0.3 → 1.0.4, in package.json + lock + both catalogs
+   npm run dmg:background                   # the DMG plate names the new version and number
    npm run dist:all
    node scripts/sync-app-release-catalog.js \
-     --mac-arm64 release/KYROlll-MANAGER-1.0.1-arm64.dmg \
-     --mac-intel release/KYROlll-MANAGER-1.0.1-x64.dmg \
-     --win       release/KYROlll-MANAGER-Setup-1.0.1.exe
-   gh release upload v1.0.1 release/*.dmg release/*.exe --clobber
-   git add package.json catalog.json resources/catalog.fallback.json build
-   git commit -m "Publish KYROlll MANAGER 1.0.1 update 3 [skip ci]"
+     --mac-arm64 release/KYROlll-MANAGER-1.0.4-arm64.dmg \
+     --mac-intel release/KYROlll-MANAGER-1.0.4-x64.dmg \
+     --win       release/KYROlll-MANAGER-Setup-1.0.4.exe
+   gh release upload v1.0.4 release/*.dmg release/*.exe --clobber
+   git add package.json package-lock.json catalog.json resources/catalog.fallback.json build
+   git commit -m "Publish KYROlll MANAGER 1.0.4 update 4 [skip ci]"
    git push origin main
    ```
 
@@ -233,8 +237,12 @@ notices the higher number on its next check and offers the update.
 
 ### What the user sees
 
-On the next check, KYROlll MANAGER shows the app-update banner with
-`v1.0.0 → v1.1.0` and the release notes. Clicking **Download Update (DMG)**
+On the next check, KYROlll MANAGER shows the app-update banner with the exact
+release it found — `v1.0.3 → v1.0.4 · UPDATE 4` — the title
+`KYROlll MANAGER 1.0.4 is available`, and the release notes. The detection
+message and every download-progress line repeat `KYROlll MANAGER 1.0.4
+(update 4)`, so the version and update number are always in sync. Clicking
+**Download Update (DMG)**
 streams the installer inside the app with a percentage and MB counter, then
 verifies its size/checksum. The primary button becomes **Install Update**
 (opens the downloaded installer) and a **Show Installer** action reveals it in
