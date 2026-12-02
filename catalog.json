@@ -1,11 +1,11 @@
 {
   "schemaVersion": 2,
-  "updatedAt": "2026-12-02T12:46:29Z",
+  "updatedAt": "2026-12-02T12:54:09Z",
   "channel": "stable",
   "app": {
     "name": "KYROlll MANAGER",
-    "latestVersion": "1.0.6",
-    "updateNumber": 6,
+    "latestVersion": "1.0.7",
+    "updateNumber": 7,
     "releasedAt": "2026-12-01",
     "releaseNotes": [
       "App updates carry an explicit update number compared against the installed build",
@@ -17,19 +17,19 @@
     ],
     "downloads": {
       "macArm64": {
-        "url": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest/download/KYROlll-MANAGER-1.0.6-arm64.dmg",
-        "size": 130063820,
-        "sha256": "650de47cf03e1eaacaa0c8caf2604943013af29ff91659ebe19b1276265b97e0"
+        "url": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest/download/KYROlll-MANAGER-1.0.7-arm64.dmg",
+        "size": 130063679,
+        "sha256": "61c2b74a7ce20e9bc14530dd38acdec62a5a32639542a2147ad7640930e0bfe6"
       },
       "macIntel": {
-        "url": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest/download/KYROlll-MANAGER-1.0.6-x64.dmg",
-        "size": 134701781,
-        "sha256": "f5a1418c5a0cf120228806c0f076ac72e44376c930f8d417f02b732e95da019a"
+        "url": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest/download/KYROlll-MANAGER-1.0.7-x64.dmg",
+        "size": 134701558,
+        "sha256": "50b56265424edb8b7b4eca5be37757e032348ed212620737d2f2f5cf8e29a335"
       },
       "win": {
-        "url": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest/download/KYROlll-MANAGER-Setup-1.0.6.exe",
-        "size": 117285920,
-        "sha256": "9d7667b7b789d558573eae79d12ed5146699f3cf49f72d7675c67fafadfe6283"
+        "url": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest/download/KYROlll-MANAGER-Setup-1.0.7.exe",
+        "size": 117285997,
+        "sha256": "ccdce1d98d5a98dba0a294dc0cec0cc46a39bd04e9cf560128fb58763dce89cd"
       }
     },
     "downloadPage": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest"
