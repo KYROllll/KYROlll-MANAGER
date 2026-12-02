@@ -3,29 +3,31 @@
 /**
  * Render the KYROlll MANAGER DMG background.
  *
- * The installer window is 660x520 pt: the app icon sits at (180, 180), the
- * /Applications link at (480, 180), and the bundled helper script
- * `Open KYROlll MANAGER.command` at (330, 320). This draws:
+ * The installer window is 660x480 pt: the app icon sits at (180, 178), the
+ * /Applications link at (480, 178), and the bundled launch helper
+ * `Open KYROlll MANAGER.command` at (330, 306). This draws:
  *
  *   - a pure black plate (#000000, no gradient, no divider rule),
  *   - the authentic KYROlll wordmark (src/assets/kyrolll-wordmark.svg) at the
  *     top, so the installer uses the real brand mark rather than a look-alike
  *     system font,
  *   - a crisp white dotted arrow between the two icon slots,
- *   - two short instruction lines that point at the double-clickable helper and
- *     at the Terminal one-liner (also in docs/INSTALL.md and kyrolll.store),
- *   - the same Terminal one-liner in a centred pill, so it can be retyped
- *     without hunting for it, and
+ *   - one short line pointing at the helper for the case where macOS blocks the
+ *     first launch — no Terminal command, the helper does that work, and
  *   - the release line at the bottom: the KYROlll wordmark plus the current
- *     version only (`v1.0.3`). The internal update generation is deliberately
+ *     version only (`v1.0.4`). The internal update generation is deliberately
  *     left out of the installer art.
  *
+ * The vertical rhythm is: brand (42-82), icon row (114-242), helper slot
+ * (242-370), note (402-418), release line (440-454). Everything is inside the
+ * window, so nothing is clipped and the DMG never needs scrolling.
+ *
  * It writes:
- *   build/dmg-background.png     (660x520, 1x)
- *   build/dmg-background@2x.png  (1320x1040, Retina)
+ *   build/dmg-background.png     (660x480, 1x)
+ *   build/dmg-background@2x.png  (1320x960, Retina)
  *
  * electron-builder combines the pair into a Retina TIFF via `tiffutil`, so the
- * black plate, arrow, wordmark and Terminal line stay crisp on every display.
+ * black plate, arrow and wordmark stay crisp on every display.
  */
 
 const fs = require('node:fs');
@@ -38,11 +40,12 @@ const WORDMARK_PNG = path.join(ROOT, 'src', 'assets', 'kyrolll-wordmark.png');
 const OUT = path.join(ROOT, 'build', 'dmg-background.png');
 
 const WIDTH = 660;
-const HEIGHT = 520;
+const HEIGHT = 480;
 const LEFT_X = 180;
 const RIGHT_X = 480;
-const ICON_Y = 180;
+const ICON_Y = 178;
 const ICON_SIZE = 128;
+const FOOTER_BOTTOM = 26;
 
 // Keep the artwork in step with the build: the DMG names the release it ships.
 const pkg = require(path.join(ROOT, 'package.json'));
@@ -50,9 +53,6 @@ const VERSION = pkg.version;
 
 // The helper script that ships inside the DMG (see build.dmg.contents).
 const HELPER_SCRIPT = 'Open KYROlll MANAGER.command';
-
-// The exact command from docs/INSTALL.md — one short line, copy/paste ready.
-const TERMINAL_COMMAND = 'xattr -dr com.apple.quarantine /Applications/KYROlll*';
 
 /** Load the wordmark as a data URI; prefer the vector asset for crisp type. */
 function wordmarkSource() {
@@ -88,7 +88,7 @@ function html(scale) {
   }
   .plate { position: relative; width: ${px(WIDTH)}; height: ${px(HEIGHT)}; background: #000000; }
   .wordmark {
-    position: absolute; left: 50%; top: ${px(46)};
+    position: absolute; left: 50%; top: ${px(42)};
     width: ${px(228)}; height: auto; display: block;
     transform: translateX(-50%);
   }
@@ -110,32 +110,20 @@ function html(scale) {
     border-right: ${px(3)} solid #ffffff;
     transform: rotate(45deg);
   }
-  /* One compact footer: instructions, command, release line. Everything sits
-     inside the window, so nothing is clipped or needs scrolling. */
+  /* Two elements only: the note for a blocked first launch, and the release
+     line. The pill with the Terminal one-liner is gone — the helper icon in
+     the slot above does that job with a single double-click. */
   .footer {
-    position: absolute; left: 0; right: 0; bottom: ${px(16)};
+    position: absolute; left: 0; right: 0; bottom: ${px(FOOTER_BOTTOM)};
     display: flex; flex-direction: column; align-items: center;
-    gap: ${px(10)};
+    gap: ${px(22)};
   }
   .hint {
-    font-size: ${px(10)}; line-height: ${px(13)};
-    letter-spacing: ${px(0.15)};
-    color: #b3b3b3; white-space: nowrap;
+    font-size: ${px(11)}; line-height: ${px(16)};
+    letter-spacing: ${px(0.1)};
+    color: #b8b8b8; white-space: nowrap;
   }
   .hint .file { color: #ffffff; font-weight: 600; }
-  .command {
-    display: flex; align-items: center;
-    padding: ${px(7)} ${px(18)};
-    border: ${px(1)} solid rgba(255, 255, 255, 0.26);
-    border-radius: ${px(6)};
-    background: rgba(255, 255, 255, 0.05);
-  }
-  .command code {
-    font-family: "SF Mono", "Menlo", "Monaco", ui-monospace, monospace;
-    font-size: ${px(10.5)}; line-height: ${px(16)};
-    letter-spacing: 0;
-    color: #ffffff; white-space: pre;
-  }
   .version {
     display: flex; align-items: center; gap: ${px(8)};
     height: ${px(14)};
@@ -153,9 +141,7 @@ function html(scale) {
     <div class="arrow"></div>
     <div class="arrow-head"></div>
     <div class="footer">
-      <div class="hint">Blocked after install? Double-click <span class="file">${escapeHtml(HELPER_SCRIPT)}</span> to clear it and open the app.</div>
-      <div class="hint">Or paste the command below — it is also at kyrolll.store / docs/INSTALL.md.</div>
-      <div class="command"><code>${escapeHtml(TERMINAL_COMMAND)}</code></div>
+      <div class="hint">Blocked on first launch? Double-click <span class="file">${escapeHtml(HELPER_SCRIPT)}</span> — it clears it and opens the app.</div>
       <div class="version">
         <img src="${wordmark}" alt="KYROlll" />
         <span class="release">v${escapeHtml(VERSION)}</span>
@@ -203,7 +189,7 @@ async function main() {
   fs.writeFileSync(OUT, standard.toPNG());
   const size = standard.getSize();
   console.log(`wrote build/dmg-background.png (${size.width}x${size.height})`);
-  console.log(`version ${VERSION} · helper ${HELPER_SCRIPT} · terminal command ${TERMINAL_COMMAND.length} chars`);
+  console.log(`version v${VERSION} · helper ${HELPER_SCRIPT}`);
 
   app.quit();
 }

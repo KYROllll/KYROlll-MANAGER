@@ -8,8 +8,9 @@ Gatekeeper's quarantine flag, not a damaged build.
 
 1. Open the DMG and drag **KYROlll MANAGER.app** onto the **Applications**
    folder.
-2. Double-click **Open KYROlll MANAGER.command** (it sits in the same installer
-   window). It clears the quarantine flag from the installed app and opens it.
+2. Double-click **Open KYROlll MANAGER.command** — the black tile with the white
+   launch arrow, in the same installer window. It clears the quarantine flag
+   from the installed app and opens it.
 
 The helper only runs `xattr` on the installed app and then opens it — nothing
 else on the system changes.

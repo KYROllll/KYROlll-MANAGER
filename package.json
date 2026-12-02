@@ -12,7 +12,9 @@
     "start": "electron .",
     "dev": "electron . --dev",
     "icon": "python3 scripts/build-icon.py",
+    "icon:helper": "python3 scripts/build-dmg-helper-icon.py",
     "dmg:background": "electron scripts/build-dmg-background.js",
+    "dmg:helper-icon": "node scripts/stamp-dmg-helper-icon.js",
     "plugin:package": "node scripts/build-plugin-payload.js",
     "plugin:release": "node scripts/bump-plugin-version.js",
     "demo:archive": "npm run plugin:package",
@@ -29,9 +31,9 @@
     "verify:payload": "node scripts/verify-plugin-payload.js",
     "test": "npm run verify:build && npm run verify:payload && npm run smoke && npm run smoke:update && npm run smoke:plugin-update && npm run smoke:plugin-remote && npm run smoke:app-download && npm run smoke:app-release && npm run smoke:app-missing",
     "dist": "npm run dist:mac",
-    "dist:mac": "electron-builder --mac --arm64 --x64 --publish never",
-    "dist:mac:arm64": "electron-builder --mac --arm64",
-    "dist:mac:intel": "electron-builder --mac --x64",
+    "dist:mac": "npm run dmg:helper-icon && electron-builder --mac --arm64 --x64 --publish never",
+    "dist:mac:arm64": "npm run dmg:helper-icon && electron-builder --mac --arm64",
+    "dist:mac:intel": "npm run dmg:helper-icon && electron-builder --mac --x64",
     "dist:win": "electron-builder --win --publish never",
     "dist:all": "npm run dist:mac && npm run dist:win",
     "pack": "electron-builder --dir"
@@ -70,17 +72,17 @@
       "background": "build/dmg-background.png",
       "window": {
         "width": 660,
-        "height": 520
+        "height": 480
       },
       "contents": [
         {
           "x": 180,
-          "y": 180,
+          "y": 178,
           "type": "file"
         },
         {
           "x": 480,
-          "y": 180,
+          "y": 178,
           "type": "link",
           "path": "/Applications"
         },

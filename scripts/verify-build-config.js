@@ -132,20 +132,79 @@ const dmgContents = build.dmg?.contents || [];
 const appSlot = dmgContents.find((item) => item.type === 'file') || {};
 const applicationsSlot = dmgContents.find((item) => item.type === 'link') || {};
 const helperSlot = dmgContents.find((item) => item.type === 'file' && item.path && item.path !== appSlot.path) || {};
-check('DMG window is 660x520', dmgWindow.width === 660 && dmgWindow.height === 520);
+// 660x480 keeps every element (brand, icon row, helper, note, version footer)
+// inside one unscrolled Finder window.
+check('DMG window is 660x480', dmgWindow.width === 660 && dmgWindow.height === 480);
 check('DMG icon size is 128', build.dmg?.iconSize === 128);
-check('DMG app icon sits at (180, 180)', appSlot.x === 180 && appSlot.y === 180);
-check('DMG Applications link sits at (480, 180)', applicationsSlot.x === 480 && applicationsSlot.y === 180);
-// The helper sits between the icon row and the footer, clear of both labels.
+check('DMG app icon sits at (180, 178)', appSlot.x === 180 && appSlot.y === 178);
+check('DMG Applications link sits at (480, 178)', applicationsSlot.x === 480 && applicationsSlot.y === 178);
+// The helper sits below the icon row, between the two labels and the footer.
 check('DMG helper sits below the icon row', helperSlot.x === 330 && helperSlot.y === 306, `${helperSlot.x}, ${helperSlot.y}`);
+// The helper is the unblock trigger, so it has to look like one: a branded
+// .icns attached to the script at build time rather than a generic document.
+const helperIconPath = path.join(ROOT, 'build', 'dmg-helper-icon.icns');
+const helperIconPngPath = path.join(ROOT, 'build', 'dmg-helper-icon.png');
+const helperIcon = fs.existsSync(helperIconPath) ? fs.readFileSync(helperIconPath) : null;
+const helperIconPng = fs.existsSync(helperIconPngPath) ? readPng(helperIconPngPath) : null;
+check('DMG helper icon exists', Boolean(helperIcon), 'build/dmg-helper-icon.icns');
+check(
+  'DMG helper icon is a real .icns bundle',
+  Boolean(helperIcon) && helperIcon.subarray(0, 4).toString('ascii') === 'icns' && helperIcon.length > 10 * 1024,
+  helperIcon && `${helperIcon.length} bytes`
+);
+check(
+  'DMG helper icon carries every Retina size',
+  Boolean(helperIcon) &&
+    ['ic04', 'ic05', 'ic07', 'ic08', 'ic09', 'ic10', 'ic11', 'ic12', 'ic13', 'ic14'].every((type) =>
+      helperIcon.includes(Buffer.from(type, 'ascii'))
+    )
+);
+check(
+  'DMG helper icon preview is 1024x1024',
+  Boolean(helperIconPng) && helperIconPng.width === 1024 && helperIconPng.height === 1024,
+  helperIconPng && `${helperIconPng.width}x${helperIconPng.height}`
+);
+const helperIconScript = fs.existsSync(path.join(ROOT, 'scripts', 'build-dmg-helper-icon.py'))
+  ? fs.readFileSync(path.join(ROOT, 'scripts', 'build-dmg-helper-icon.py'), 'utf8')
+  : '';
+check(
+  'DMG helper icon generator writes the tracked assets',
+  helperIconScript.includes('dmg-helper-icon.png') && helperIconScript.includes('dmg-helper-icon.icns')
+);
+const stampScriptPath = path.join(ROOT, 'scripts', 'stamp-dmg-helper-icon.js');
+const stampScript = fs.existsSync(stampScriptPath) ? fs.readFileSync(stampScriptPath, 'utf8') : '';
+check('DMG helper icon stamp script exists', Boolean(stampScript));
+// macOS keeps per-file icons outside the file, so the helper is stamped right
+// before the DMG is packed; dmg-builder's ditto copy carries it into the image.
+check(
+  'DMG helper icon stamp attaches the icns resource',
+  /Rez/.test(stampScript) && /read 'icns' \(128\)/.test(stampScript)
+);
+check(
+  'DMG helper icon stamp marks the file as having a custom icon',
+  /SetFile/.test(stampScript) && /-a\W+.*[Cc]/.test(stampScript)
+);
+check(
+  'DMG helper icon stamp targets the shipped helper',
+  stampScript.includes('Open KYROlll MANAGER.command') && stampScript.includes('dmg-helper-icon.icns')
+);
+check(
+  'macOS build stamps the helper icon before packaging',
+  /^npm run dmg:helper-icon && electron-builder/.test(pkg.scripts?.['dist:mac'] || ''),
+  pkg.scripts?.['dist:mac']
+);
+check(
+  'helper icon generator is runnable from npm',
+  (pkg.scripts?.['icon:helper'] || '').includes('build-dmg-helper-icon.py')
+);
 
 const backgroundPath = build.dmg?.background ? path.join(ROOT, build.dmg.background) : null;
 const retinaPath = backgroundPath ? backgroundPath.replace(/\.png$/i, '@2x.png') : null;
 const background = backgroundPath && fs.existsSync(backgroundPath) ? readPng(backgroundPath) : null;
 const retina = retinaPath && fs.existsSync(retinaPath) ? readPng(retinaPath) : null;
 
-check('DMG background is 660x520', Boolean(background) && background.width === 660 && background.height === 520, background && `${background.width}x${background.height}`);
-check('DMG Retina background exists at 1320x1040', Boolean(retina) && retina.width === 1320 && retina.height === 1040, retina && `${retina.width}x${retina.height}`);
+check('DMG background is 660x480', Boolean(background) && background.width === 660 && background.height === 480, background && `${background.width}x${background.height}`);
+check('DMG Retina background exists at 1320x960', Boolean(retina) && retina.width === 1320 && retina.height === 960, retina && `${retina.width}x${retina.height}`);
 
 if (background) {
   const corners = [
@@ -169,29 +228,33 @@ if (background) {
     return count;
   }
 
-  check('DMG wordmark is drawn in the upper area', countPixels(200, 460, 45, 85, 400) > 200);
+  check('DMG wordmark is drawn in the upper area', countPixels(200, 460, 44, 80, 400) > 200);
   // The brand wordmark stands on its own: a hairline rule under it reads as an
   // unwanted gray line on the black plate.
   check(
     'DMG has no divider rule under the wordmark',
-    countPixels(60, 600, 96, 160, 8) === 0,
-    `${countPixels(60, 600, 96, 160, 8)} lit pixel(s)`
+    countPixels(60, 600, 92, 158, 8) === 0,
+    `${countPixels(60, 600, 92, 158, 8)} lit pixel(s)`
   );
   // The helper slot is Finder's to fill, so the plate must stay black there.
-  check('DMG helper slot is clear', countPixels(230, 430, 250, 390, 8) === 0);
-  check('DMG white dotted arrow spans the icon gap', countPixels(258, 412, 165, 195, 600) > 60);
-  check('DMG helper instruction is drawn above the command', countPixels(100, 560, 400, 416, 90) > 40);
-  check('DMG Terminal fallback line is drawn', countPixels(100, 560, 423, 440, 90) > 40);
-  check('DMG Terminal one-liner is drawn in white', countPixels(100, 560, 445, 482, 300) > 150);
-  check('DMG release line is drawn at the bottom', countPixels(150, 510, 488, 505, 90) > 40);
-  check('DMG release line is pure white on black', countPixels(150, 510, 488, 505, 750) > 20);
+  check('DMG helper slot is clear', countPixels(244, 416, 230, 398, 8) === 0);
+  check('DMG white dotted arrow spans the icon gap', countPixels(258, 412, 160, 192, 600) > 60);
+  check('DMG names the launch helper in its note', countPixels(100, 560, 402, 418, 90) > 40);
+  // The Terminal one-liner is gone from the plate: the helper does that work,
+  // so the band under the note has to stay empty black.
+  check(
+    'DMG plate has no Terminal command box',
+    countPixels(60, 600, 420, 436, 8) === 0,
+    `${countPixels(60, 600, 420, 436, 8)} lit pixel(s)`
+  );
+  check('DMG release line is drawn at the bottom', countPixels(150, 510, 438, 456, 90) > 40);
+  check('DMG release line is pure white on black', countPixels(150, 510, 438, 456, 750) > 20);
 }
 
 // The plate is generated from a script, so assert the artwork rules there too:
-// authentic wordmark, current update number, no divider, Terminal one-liner.
+// authentic wordmark, version-only footer, no divider, no Terminal one-liner.
 const dmgArtworkPath = path.join(ROOT, 'scripts', 'build-dmg-background.js');
 const dmgArtwork = fs.existsSync(dmgArtworkPath) ? fs.readFileSync(dmgArtworkPath, 'utf8') : '';
-const terminalCommand = 'xattr -dr com.apple.quarantine /Applications/KYROlll*';
 const installDoc = fs.existsSync(path.join(ROOT, 'docs', 'INSTALL.md'))
   ? fs.readFileSync(path.join(ROOT, 'docs', 'INSTALL.md'), 'utf8')
   : '';
@@ -205,11 +268,14 @@ check(
 );
 check('DMG artwork takes the release version from package.json', /pkg\.version/.test(dmgArtwork));
 check('DMG artwork draws no divider rule', !/\.rule\b/.test(dmgArtwork));
-check('DMG artwork carries the Terminal one-liner', dmgArtwork.includes(terminalCommand));
-check('DMG Terminal one-liner is a single short line', !/\n/.test(terminalCommand) && terminalCommand.length <= 64, `${terminalCommand.length} chars`);
-check('DMG Terminal one-liner matches docs/INSTALL.md', installDoc.includes(terminalCommand));
 check('DMG artwork names the double-click helper', dmgArtwork.includes('Open KYROlll MANAGER.command'));
-check('DMG artwork points to the online instructions', /kyrolll\.store/.test(dmgArtwork) && /docs\/INSTALL\.md/.test(dmgArtwork));
+// The helper clears quarantine itself, so the plate carries no command to
+// copy: no xattr line, no "paste the command" wording, no code pill.
+check(
+  'DMG artwork carries no Terminal command to copy',
+  !/xattr/.test(dmgArtwork) && !/paste the command/i.test(dmgArtwork) && !/\.command\s*\{/.test(dmgArtwork)
+);
+check('DMG artwork note points at the helper only', /Double-click/.test(dmgArtwork));
 check('docs/INSTALL.md documents the double-click helper', installDoc.includes('Open KYROlll MANAGER.command'));
 
 console.log('app release automation');
