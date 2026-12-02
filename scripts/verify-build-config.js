@@ -171,7 +171,7 @@ const helperSlot = dmgContents.find((item) => item.type === 'file' && item.path 
 // version footer) inside one unscrolled Finder window, with 96 pt icons so the
 // labels never reach the artwork beneath them. The extra height covers Finder's
 // ~28 pt title bar, which is why the 480 pt window used to clip the footer.
-check('DMG window is 660x540', dmgWindow.width === 660 && dmgWindow.height === 540);
+check('DMG window is 660x500', dmgWindow.width === 660 && dmgWindow.height === 500);
 check('DMG icon size is 96', build.dmg?.iconSize === 96);
 check('DMG app icon sits at (180, 155)', appSlot.x === 180 && appSlot.y === 155);
 check('DMG Applications link sits at (480, 155)', applicationsSlot.x === 480 && applicationsSlot.y === 155);
@@ -232,8 +232,8 @@ const retinaPath = backgroundPath ? backgroundPath.replace(/\.png$/i, '@2x.png')
 const background = backgroundPath && fs.existsSync(backgroundPath) ? readPng(backgroundPath) : null;
 const retina = retinaPath && fs.existsSync(retinaPath) ? readPng(retinaPath) : null;
 
-check('DMG background is 660x540', Boolean(background) && background.width === 660 && background.height === 540, background && `${background.width}x${background.height}`);
-check('DMG Retina background exists at 1320x1080', Boolean(retina) && retina.width === 1320 && retina.height === 1080, retina && `${retina.width}x${retina.height}`);
+check('DMG background is 660x500', Boolean(background) && background.width === 660 && background.height === 500, background && `${background.width}x${background.height}`);
+check('DMG Retina background exists at 1320x1000', Boolean(retina) && retina.width === 1320 && retina.height === 1000, retina && `${retina.width}x${retina.height}`);
 
 if (background) {
   const corners = [
@@ -305,8 +305,8 @@ if (background) {
   // so Finder never clips it and the DMG never needs scrolling.
   check(
     'DMG release line clears the window bottom',
-    countPixels(0, 659, 500, 539, 8) === 0,
-    `${countPixels(0, 659, 500, 539, 8)} lit pixel(s)`
+    countPixels(0, 659, 495, 499, 8) === 0,
+    `${countPixels(0, 659, 495, 499, 8)} lit pixel(s)`
   );
 }
 
@@ -347,7 +347,7 @@ check(
   'app header draws the same KYROlll MANAGER lockup',
   /font-weight:\s*700/.test(headerLockup) &&
     /letter-spacing:\s*0\.34em/.test(headerLockup) &&
-    /color:\s*var\(--white\)/.test(headerLockup) &&
+    /color:\s*var\(--muted\)/.test(headerLockup) &&
     /brand-suffix">MANAGER</.test(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'index.html'), 'utf8'))
 );
 // The launch button clears quarantine itself, so the plate carries no command

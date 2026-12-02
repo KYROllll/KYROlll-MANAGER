@@ -47,7 +47,7 @@ const WORDMARK_PNG = path.join(ROOT, 'src', 'assets', 'kyrolll-wordmark.png');
 const OUT = path.join(ROOT, 'build', 'dmg-background.png');
 
 const WIDTH = 660;
-const HEIGHT = 540;
+const HEIGHT = 500;
 const LEFT_X = 180;
 const RIGHT_X = 480;
 const ICON_Y = 155;
@@ -146,6 +146,12 @@ function html(scale) {
     transform: translateX(-50%);
   }
   .version img { display: block; width: ${px(74)}; height: auto; }
+  .version .manager {
+    font-family: "SF Mono", Menlo, ui-monospace, monospace;
+    font-size: ${px(9)}; font-weight: 700; line-height: 1;
+    letter-spacing: ${px(1.4)}; margin-right: ${px(-1.4)};
+    text-transform: uppercase; color: #a8a8a8;
+  }
   .version .release {
     font-family: "SF Mono", Menlo, ui-monospace, monospace;
     font-size: ${px(9)}; letter-spacing: ${px(1.4)};
@@ -167,6 +173,7 @@ function html(scale) {
     </div>
     <div class="version">
       <img src="${wordmark}" alt="KYROlll" />
+      <span class="manager">MANAGER</span>
       <span class="release">v${escapeHtml(VERSION)}</span>
     </div>
   </div>
