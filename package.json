@@ -1,8 +1,8 @@
 {
   "name": "kyrolll",
   "productName": "KYROlll MANAGER",
-  "version": "1.0.7",
-  "updateNumber": 7,
+  "version": "1.0.8",
+  "updateNumber": 8,
   "description": "KYROlll MANAGER — installer, updater and plugin manager for KYROlll audio plugins.",
   "private": true,
   "license": "UNLICENSED",
@@ -72,7 +72,7 @@
       "background": "build/dmg-background.png",
       "window": {
         "width": 660,
-        "height": 480
+        "height": 540
       },
       "contents": [
         {

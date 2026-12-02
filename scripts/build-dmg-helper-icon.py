@@ -4,8 +4,12 @@
 `build/Open KYROlll MANAGER.app` is the launch button that clears the
 quarantine flag and opens the installed app. Its bundle icon is
 Contents/Resources/AppIcon.icns, copied from the .icns generated here: the same
-pure black rounded square as the app icon, with a white arrow breaking out of a
-window outline — a release/launch trigger at a glance.
+pure black rounded tile as the app icon, with a white open frame and a bold
+arrow leaving through it — "open / launch", with nothing ambiguous to read.
+
+The glyph is built from thick, rounded strokes so it stays crisp at the 32 px
+size Finder uses in list views, and it reads as a matched pair with the black
+flower tile of the app itself.
 
 Output (both tracked, so CI and a fresh clone never need PIL):
 
@@ -33,21 +37,22 @@ SCALE = 4  # supersample factor for smooth strokes
 WHITE = (255, 255, 255, 255)
 BLACK = (0, 0, 0, 255)
 
-# Geometry in 1024-space. The window outline sits low-left with its top-right
-# corner left open, and the arrow leaves through that opening, so the mark reads
-# as "open / release" rather than "edit this file".
-BOX = (256, 384, 768, 810)  # left, top, right, bottom
-BOX_RADIUS = 104
-BOX_STROKE = 50
-CORNER_GAP = 170  # length of the opening along the top and right edges
-ARROW_START = (352, 700)
-ARROW_TIP = (812, 268)
+# Geometry in 1024-space. The frame is a rounded container with its top-right
+# quadrant left open, and one bold arrow rises out through that opening: the
+# mark reads as "open / launch" at a glance and never as "edit this file".
+BOX = (250, 360, 720, 800)  # left, top, right, bottom (stroke centre lines)
+BOX_RADIUS = 88
+BOX_STROKE = 56
+OPEN_TOP_END = 500  # top edge stops here, leaving the corner open
+OPEN_RIGHT_START = 596  # right edge starts here
+ARROW_START = (420, 680)
+ARROW_TIP = (800, 300)
 ARROW_SHAFT = 64
-ARROW_HEAD_LENGTH = 190
-ARROW_HEAD_HALF = 128
+ARROW_HEAD_LENGTH = 170
+ARROW_HEAD_HALF = 118
 
 
-def _quadrant(cx, cy, r, start, end, steps=24):
+def _quadrant(cx, cy, r, start, end, steps=32):
     """Sample a stroke centre-line corner arc, in screen coordinates."""
     return [
         (
@@ -59,41 +64,42 @@ def _quadrant(cx, cy, r, start, end, steps=24):
 
 
 def _stroke(draw, points, scale, width):
-    """Stroke a polyline at `scale` with flat ends and rounded joints."""
+    """Stroke a polyline at `scale` with rounded caps and joints."""
     pts = [(round(x * scale), round(y * scale)) for x, y in points]
     draw.line(pts, fill=WHITE, width=int(round(width * scale)), joint="curve")
+    # Fat, flat-capped segments leave square corners; a circle at each open end
+    # makes the terminations round and deliberate, at every export size.
+    radius = width / 2 * scale
+    for x, y in (pts[0], pts[-1]):
+        draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill=WHITE)
 
 
 def draw_glyph(draw, s):
     """Draw the glyph at scale `s` (1 = 1024-space)."""
     left, top, right, bottom = BOX
-    w = BOX_STROKE
-    half = w / 2            # stroke centre line
-    r = BOX_RADIUS - half   # centre-line corner radius
-    x0, x1 = left + half, right - half
-    y0, y1 = top + half, bottom - half
-    open_x = right - BOX_RADIUS - CORNER_GAP   # top edge stops here
-    open_y = top + BOX_RADIUS + CORNER_GAP     # right edge starts here
+    r = BOX_RADIUS - BOX_STROKE / 2  # centre-line corner radius
 
-    # Window outline with the top-right corner open, drawn as two strokes so
-    # the opening is a real end rather than a painted-over gap.
-    _stroke(draw, [(x0 + r, y0), (open_x, y0)], s, w)
-    path = [(x1, open_y)]
-    path += _quadrant(x1 - r, y1 - r, r, 0, 90)      # bottom-right
-    path += _quadrant(x0 + r, y1 - r, r, 90, 180)    # bottom-left
-    path += _quadrant(x0 + r, y0 + r, r, 180, 270)   # top-left
-    path.append((x0 + r, y0))
-    _stroke(draw, path, s, w)
+    # One continuous stroke: top edge in from the opening, around the top-left
+    # corner, down the left side, along the bottom, up the right side, stopping
+    # short of the corner the arrow leaves through.
+    path = [(OPEN_TOP_END, top), (left + r, top)]
+    path += _quadrant(left + r, top + r, r, 270, 180)  # top-left
+    path.append((left, bottom - r))
+    path += _quadrant(left + r, bottom - r, r, 180, 90)  # bottom-left
+    path.append((right - r, bottom))
+    path += _quadrant(right - r, bottom - r, r, 90, 0)  # bottom-right
+    path.append((right, OPEN_RIGHT_START))
+    _stroke(draw, path, s, BOX_STROKE)
 
-    # Arrow: shaft from inside the window, out through the opening, to the head.
+    # Arrow: shaft from inside the frame, out through the opening, to the head.
     dx = ARROW_TIP[0] - ARROW_START[0]
     dy = ARROW_TIP[1] - ARROW_START[1]
     length = (dx * dx + dy * dy) ** 0.5
-    ux, uy = dx / length, dy / length   # unit vector along the shaft
-    nx, ny = -uy, ux                    # unit normal
+    ux, uy = dx / length, dy / length  # unit vector along the shaft
+    nx, ny = -uy, ux  # unit normal
     base_x = ARROW_TIP[0] - ux * ARROW_HEAD_LENGTH
     base_y = ARROW_TIP[1] - uy * ARROW_HEAD_LENGTH
-    _stroke(draw, [(ARROW_START[0], ARROW_START[1]), (base_x, base_y)], s, ARROW_SHAFT)
+    _stroke(draw, [ARROW_START, (base_x, base_y)], s, ARROW_SHAFT)
     draw.polygon(
         [
             (round(ARROW_TIP[0] * s), round(ARROW_TIP[1] * s)),

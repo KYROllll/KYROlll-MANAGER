@@ -79,6 +79,12 @@ jobs:
           else
             update_number="$(node scripts/bump-app-update-number.js --dry-run)"
           fi
+          # No skipped versions: a number may be re-published or moved on by
+          # exactly one, never further.
+          if [ "$update_number" -ne "$current_number" ] && [ "$update_number" -ne "$((current_number + 1))" ]; then
+            echo "Refusing to plan update $update_number after $current_number: numbers move one step at a time." >&2
+            exit 1
+          fi
           version="1.0.$update_number"
           commit="$(git rev-parse HEAD)"
           {
@@ -223,6 +229,13 @@ jobs:
           echo "main carries update number $main_number, this run publishes $UPDATE_NUMBER"
           if [ "$main_number" -gt "$UPDATE_NUMBER" ]; then
             echo "Refusing to republish update $UPDATE_NUMBER: main already has $main_number." >&2
+            exit 1
+          fi
+          # Strictly sequential: main may stay put (first publication of a
+          # committed number) or advance by exactly one. A larger jump would
+          # leave a version with no release at all.
+          if [ "$UPDATE_NUMBER" -gt "$((main_number + 1))" ]; then
+            echo "Refusing to publish update $UPDATE_NUMBER: main has $main_number, so a version would be skipped." >&2
             exit 1
           fi
 

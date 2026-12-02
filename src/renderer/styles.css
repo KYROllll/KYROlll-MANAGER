@@ -139,11 +139,15 @@ h1, h2, h3, h4, h5, h6, p, label, .badge {
   min-width: 0;
 }
 
+/* The second half of the KYROlll MANAGER lockup: tracked-out uppercase, white
+   on black, matching the wordmark beside it and the DMG plate. */
 .brand-suffix {
   font-family: var(--font-mono);
-  font-size: 9px;
-  letter-spacing: 0.28em;
-  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.34em;
+  margin-right: -0.34em;
+  color: var(--white);
   text-transform: uppercase;
   white-space: nowrap;
 }

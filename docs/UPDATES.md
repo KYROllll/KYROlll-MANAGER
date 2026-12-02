@@ -155,6 +155,13 @@ banner, the release tag and the installer filenames can never name different
 releases. The release feed is
 `https://api.github.com/repos/KYROllll/KYROlll-MANAGER/releases/latest`.
 
+Numbering is **strictly sequential**: a release may re-publish the current
+number or move on by exactly one, never further. `scripts/bump-app-update-number.js`
+refuses a jump (and refuses to run at all when `package.json`, the lockfile and
+the two catalogs disagree), and `release.yml` refuses to plan or publish a
+number more than one ahead of `main`. Gaps like `1.0.1 → 1.0.3` cannot be
+created by a bad `--to`, a hand-edited catalog or a half-finished repair.
+
 **Every push to `main` publishes a new build.** `.github/workflows/release.yml`
 bumps the update number, builds, uploads and updates the catalogs for you, so
 there is no number to bump by hand and no release-page text to read: the app
@@ -182,11 +189,13 @@ notices the higher number on its next check and offers the update.
    - **Plan** pins the current head of `main`. If the committed version
      (`1.0.<updateNumber>`) has no `v<version>` release yet, it publishes that
      number; otherwise it runs `node scripts/bump-app-update-number.js --dry-run`,
-     which reads the highest `updateNumber` in `package.json` and both catalogs
-     and adds one. The planned version is derived as `1.0.<n>`.
+     which requires `package.json` and both catalogs to agree and adds exactly
+     one. The planned version is derived as `1.0.<n>`, and a number more than
+     one ahead of `main` aborts the run instead of skipping a version.
    - **macOS** / **Windows** check out that exact commit and stamp the planned
-     number with `node scripts/bump-app-update-number.js --to <n>`, so the
-     packaged app carries both the number and its matching version. Then
+     number with `node scripts/bump-app-update-number.js --to <n>`, which only
+     accepts the current number or the next one, so the packaged app carries
+     both the number and its matching version. Then
      `npm run verify:build` and `npm run dist:mac` / `npm run dist:win` produce
      `KYROlll-MANAGER-1.0.<n>-arm64.dmg` (Apple Silicon),
      `KYROlll-MANAGER-1.0.<n>-x64.dmg` (Intel) and

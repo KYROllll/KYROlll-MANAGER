@@ -12,6 +12,12 @@
  * the files agree before anything is built and the publish job commits them
  * together with the new installers.
  *
+ * Numbering is strictly sequential — there are no skipped versions. Every file
+ * must already carry the same number and version, and the only accepted moves
+ * are "stay" (`--to` the current number) or "+1". A jump is refused before
+ * anything is written, so a gap can never be created by a bad `--to`, a
+ * hand-edited catalog or a half-finished repair.
+ *
  * Usage:
  *   node scripts/bump-app-update-number.js --dry-run   # print the next number
  *   node scripts/bump-app-update-number.js             # current number + 1
@@ -68,53 +74,101 @@ function parseArgs(argv) {
   return options;
 }
 
-const pkgPath = path.join(ROOT, 'package.json');
-const pkgRaw = fs.readFileSync(pkgPath, 'utf8');
-const pkg = JSON.parse(pkgRaw);
+/**
+ * Read the number and version from every file that carries them and refuse to
+ * continue unless they all agree. A disagreement means a half-finished edit,
+ * and bumping on top of it would publish a version the installers do not carry.
+ */
+function readState() {
+  const pkg = readJson('package.json');
+  const lock = fs.existsSync(path.join(ROOT, LOCKFILE)) ? readJson(LOCKFILE) : null;
+  const catalogs = CATALOGS.map((relativePath) => ({ relativePath, doc: readJson(relativePath) }));
 
-// A push that only bumped the catalogs (or a hand-edited package.json) must
-// still move forward: take the highest number any of the three files carries.
-const current = Math.max(
-  toUpdateNumber(pkg.updateNumber),
-  ...CATALOGS.map((relativePath) => toUpdateNumber(readJson(relativePath).app?.updateNumber)),
-  0
-);
+  // The update number lives in package.json and both catalogs; the version
+  // additionally lives in the lockfile (top level and workspace root).
+  const numbers = [
+    { file: 'package.json', value: toUpdateNumber(pkg.updateNumber) },
+    ...catalogs.map(({ relativePath, doc }) => ({
+      file: relativePath,
+      value: toUpdateNumber(doc.app?.updateNumber),
+    })),
+  ];
+  if (new Set(numbers.map((entry) => entry.value)).size !== 1 || numbers[0].value === 0) {
+    throw new Error(
+      `update number disagrees across files — ${numbers
+        .map((entry) => `${entry.file}: ${entry.value || '(none)'}`)
+        .join(', ')}`
+    );
+  }
+
+  const current = numbers[0].value;
+  const expected = alignedVersion(current);
+  const versions = [
+    { file: 'package.json', value: String(pkg.version || '') },
+    ...(lock
+      ? [
+          { file: LOCKFILE, value: String(lock.version || '') },
+          { file: `${LOCKFILE} (packages root)`, value: String(lock.packages?.['']?.version || '') },
+        ]
+      : []),
+    ...catalogs.map(({ relativePath, doc }) => ({
+      file: relativePath,
+      value: String(doc.app?.latestVersion || ''),
+    })),
+  ];
+  const drifted = versions.filter((entry) => entry.value !== expected);
+  if (drifted.length) {
+    throw new Error(
+      `version must be ${expected} for update ${current} — ${drifted
+        .map((entry) => `${entry.file}: ${entry.value || '(none)'}`)
+        .join(', ')}`
+    );
+  }
+
+  return { pkg, catalogs, current, version: expected };
+}
 
 function main() {
   const options = parseArgs(process.argv.slice(2));
-  const updateNumber = options.to === null ? current + 1 : options.to;
+  const { pkg, catalogs, current, version: currentVersion } = readState();
 
-  if (updateNumber < current) {
-    throw new Error(`update number ${updateNumber} is older than the published ${current}`);
+  const next = current + 1;
+  const requested = options.to === null ? next : options.to;
+
+  // No skipped versions: a release may re-publish the current number or move on
+  // by exactly one, never further and never backwards.
+  if (requested !== current && requested !== next) {
+    throw new Error(
+      `update number must stay at ${current} or move to ${next} (no skipped versions); got ${requested}`
+    );
   }
 
   if (options.dryRun) {
     // The workflow captures stdout, so nothing else may be printed here.
-    process.stdout.write(`${updateNumber}\n`);
+    process.stdout.write(`${requested}\n`);
     return;
   }
 
-  const version = alignedVersion(updateNumber);
+  const version = alignedVersion(requested);
+  const pkgRaw = fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8');
 
   // Replace only the top-level number and version, keeping the file's
   // formatting; it is read by humans and by electron-builder, and a rewrite
   // would churn it.
   const stampedPkg = pkgRaw
-    .replace(/("version"\s*:\s*")[^"]+(")/, `$1${version}$2`)
-    .replace(/("updateNumber"\s*:\s*)\d+/, `$1${updateNumber}`);
-  if (stampedPkg !== pkgRaw) fs.writeFileSync(pkgPath, stampedPkg);
+    .replace(/(\"version\"\s*:\s*\")[^\"]+(\")/, `$1${version}$2`)
+    .replace(/(\"updateNumber\"\s*:\s*)\d+/, `$1${requested}`);
+  if (stampedPkg !== pkgRaw) fs.writeFileSync(path.join(ROOT, 'package.json'), stampedPkg);
 
   const written = [];
-  for (const relativePath of CATALOGS) {
-    const absolutePath = path.join(ROOT, relativePath);
-    const doc = readJson(relativePath);
+  for (const { relativePath, doc } of catalogs) {
     if (!doc.app) throw new Error(`${relativePath} has no app block to bump`);
-    const app = { ...doc.app, latestVersion: version, updateNumber };
+    const app = { ...doc.app, latestVersion: version, updateNumber: requested };
     if (JSON.stringify(app) === JSON.stringify(doc.app)) continue;
     doc.app = app;
     // `updatedAt` belongs to the catalog sync in the publish job; this write is
     // local to the build until the installers are live.
-    fs.writeFileSync(absolutePath, `${JSON.stringify(doc, null, 2)}\n`);
+    fs.writeFileSync(path.join(ROOT, relativePath), `${JSON.stringify(doc, null, 2)}\n`);
     written.push(relativePath);
   }
 
@@ -130,13 +184,13 @@ function main() {
     }
   }
 
-  setOutput('update_number', String(updateNumber));
+  setOutput('update_number', String(requested));
   setOutput('previous_update_number', String(current));
 
   console.log(
-    updateNumber === current
-      ? `update number already ${updateNumber} (version ${version})`
-      : `update number ${current} → ${updateNumber} (version ${pkg.version} → ${version})`
+    requested === current
+      ? `update number already ${requested} (version ${version})`
+      : `update number ${current} → ${requested} (version ${currentVersion} → ${version})`
   );
   if (written.length) console.log(`bumped ${written.join(', ')}`);
 }

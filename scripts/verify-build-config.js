@@ -167,10 +167,11 @@ const dmgContents = build.dmg?.contents || [];
 const appSlot = dmgContents.find((item) => item.type === 'file') || {};
 const applicationsSlot = dmgContents.find((item) => item.type === 'link') || {};
 const helperSlot = dmgContents.find((item) => item.type === 'file' && item.path && item.path !== appSlot.path) || {};
-// 660x480 keeps every element (brand, icon row, launch button, caption,
+// 660x540 keeps every element (brand, icon row, launch button, caption,
 // version footer) inside one unscrolled Finder window, with 96 pt icons so the
-// labels never reach the artwork beneath them.
-check('DMG window is 660x480', dmgWindow.width === 660 && dmgWindow.height === 480);
+// labels never reach the artwork beneath them. The extra height covers Finder's
+// ~28 pt title bar, which is why the 480 pt window used to clip the footer.
+check('DMG window is 660x540', dmgWindow.width === 660 && dmgWindow.height === 540);
 check('DMG icon size is 96', build.dmg?.iconSize === 96);
 check('DMG app icon sits at (180, 155)', appSlot.x === 180 && appSlot.y === 155);
 check('DMG Applications link sits at (480, 155)', applicationsSlot.x === 480 && applicationsSlot.y === 155);
@@ -231,8 +232,8 @@ const retinaPath = backgroundPath ? backgroundPath.replace(/\.png$/i, '@2x.png')
 const background = backgroundPath && fs.existsSync(backgroundPath) ? readPng(backgroundPath) : null;
 const retina = retinaPath && fs.existsSync(retinaPath) ? readPng(retinaPath) : null;
 
-check('DMG background is 660x480', Boolean(background) && background.width === 660 && background.height === 480, background && `${background.width}x${background.height}`);
-check('DMG Retina background exists at 1320x960', Boolean(retina) && retina.width === 1320 && retina.height === 960, retina && `${retina.width}x${retina.height}`);
+check('DMG background is 660x540', Boolean(background) && background.width === 660 && background.height === 540, background && `${background.width}x${background.height}`);
+check('DMG Retina background exists at 1320x1080', Boolean(retina) && retina.width === 1320 && retina.height === 1080, retina && `${retina.width}x${retina.height}`);
 
 if (background) {
   const corners = [
@@ -256,7 +257,14 @@ if (background) {
     return count;
   }
 
-  check('DMG wordmark is drawn in the upper area', countPixels(200, 460, 42, 72, 400) > 200);
+  // The lockup is the authentic wordmark plus the tracked-out MANAGER, the same
+  // mark the app draws in its own header.
+  check('DMG logo draws the KYROlll wordmark', countPixels(150, 350, 38, 72, 400) > 200);
+  check(
+    'DMG logo spells out MANAGER beside the wordmark',
+    countPixels(360, 500, 38, 72, 400) > 120,
+    `${countPixels(360, 500, 38, 72, 400)} lit pixel(s)`
+  );
   // The brand wordmark stands on its own: a hairline rule under it reads as an
   // unwanted gray line on the black plate. The band stops above the arrow.
   check(
@@ -265,29 +273,41 @@ if (background) {
     `${countPixels(60, 600, 88, 140, 8)} lit pixel(s)`
   );
   // The launch button slot is Finder's to fill (icon plus label), so the plate
-  // must stay black there and the caption must start below it.
-  check('DMG launch button slot is clear', countPixels(260, 400, 230, 372, 8) === 0);
+  // must stay black there and the caption must start below the label.
+  check('DMG launch button slot is clear', countPixels(260, 400, 230, 356, 8) === 0);
   check(
     'DMG caption clears the launch button label',
-    countPixels(60, 600, 358, 384, 8) === 0,
-    `${countPixels(60, 600, 358, 384, 8)} lit pixel(s)`
+    countPixels(60, 600, 338, 362, 8) === 0,
+    `${countPixels(60, 600, 338, 362, 8)} lit pixel(s)`
   );
   check('DMG white dotted arrow spans the icon gap', countPixels(248, 412, 143, 167, 600) > 60);
-  check('DMG names the launch button in its caption', countPixels(100, 560, 386, 404, 90) > 40);
-  // One line, fully inside the window: nothing is clipped at either edge.
+  check('DMG names the launch button in its caption', countPixels(100, 560, 366, 380, 90) > 80);
+  check(
+    'DMG caption explains the unblock step',
+    countPixels(100, 560, 384, 398, 90) > 80,
+    `${countPixels(100, 560, 384, 398, 90)} lit pixel(s)`
+  );
+  // Two lines, fully inside the window: nothing is clipped at either edge.
   check(
     'DMG caption fits inside the window',
-    countPixels(0, 60, 386, 404, 8) === 0 && countPixels(600, 659, 386, 404, 8) === 0
+    countPixels(0, 120, 364, 400, 8) === 0 && countPixels(540, 659, 364, 400, 8) === 0
   );
   // The Terminal one-liner is gone from the plate: the launch button does that
   // work, so the band between the caption and the version line stays black.
   check(
     'DMG plate has no Terminal command box',
-    countPixels(60, 600, 408, 434, 8) === 0,
-    `${countPixels(60, 600, 408, 434, 8)} lit pixel(s)`
+    countPixels(60, 600, 406, 472, 8) === 0,
+    `${countPixels(60, 600, 406, 472, 8)} lit pixel(s)`
   );
-  check('DMG release line is drawn at the bottom', countPixels(150, 510, 438, 456, 90) > 40);
-  check('DMG release line is pure white on black', countPixels(150, 510, 438, 456, 750) > 20);
+  check('DMG release line is drawn at the bottom', countPixels(200, 460, 476, 494, 90) > 40);
+  check('DMG release line is pure white on black', countPixels(200, 460, 476, 494, 750) > 20);
+  // The footer sits inside the content area rather than under the window edge,
+  // so Finder never clips it and the DMG never needs scrolling.
+  check(
+    'DMG release line clears the window bottom',
+    countPixels(0, 659, 500, 539, 8) === 0,
+    `${countPixels(0, 659, 500, 539, 8)} lit pixel(s)`
+  );
 }
 
 // The plate is generated from a script, so assert the artwork rules there too:
@@ -308,13 +328,34 @@ check(
 check('DMG artwork takes the release version from package.json', /pkg\.version/.test(dmgArtwork));
 check('DMG artwork draws no divider rule', !/\.rule\b/.test(dmgArtwork));
 check('DMG artwork names the launch button app', dmgArtwork.includes('Open KYROlll MANAGER.app'));
+// The installer header is the same lockup as the app header: wordmark plus
+// tracked-out MANAGER, white on black.
+check(
+  'DMG artwork draws the KYROlll MANAGER lockup',
+  /class="logo"/.test(dmgArtwork) && dmgArtwork.includes('MANAGER') && /font-weight:\s*700/.test(dmgArtwork)
+);
+const rendererStyles = fs.existsSync(path.join(ROOT, 'src', 'renderer', 'styles.css'))
+  ? fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'styles.css'), 'utf8')
+  : '';
+const headerLockup = (rendererStyles.match(/\.brand-suffix\s*\{[^}]*\}/) || [''])[0];
+check(
+  'app header draws the same KYROlll MANAGER lockup',
+  /font-weight:\s*700/.test(headerLockup) &&
+    /letter-spacing:\s*0\.34em/.test(headerLockup) &&
+    /color:\s*var\(--white\)/.test(headerLockup) &&
+    /brand-suffix">MANAGER</.test(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'index.html'), 'utf8'))
+);
 // The launch button clears quarantine itself, so the plate carries no command
 // to copy: no xattr line, no "paste the command" wording, no code pill.
 check(
   'DMG artwork carries no Terminal command to copy',
   !/xattr/.test(dmgArtwork) && !/paste the command/i.test(dmgArtwork) && !/\.command\s*\{/.test(dmgArtwork)
 );
-check('DMG artwork caption points at the launch button', /Blocked on first launch\?/.test(dmgArtwork));
+check('DMG artwork caption points at the launch button', /to launch KYROlll MANAGER/.test(dmgArtwork));
+check(
+  'DMG artwork caption explains the unblock step',
+  /clears the block and opens the app/.test(dmgArtwork)
+);
 check('docs/INSTALL.md documents the launch button app', installDoc.includes('Open KYROlll MANAGER.app'));
 
 console.log('app release automation');
@@ -345,9 +386,80 @@ check(
   'update number bump covers package.json and both catalogs',
   /package\.json/.test(bump) && /catalog\.json/.test(bump) && /catalog\.fallback\.json/.test(bump)
 );
-check('update number bump starts from the highest published number', /Math\.max/.test(bump));
+// A half-finished bump (one file updated, the rest stale) must stop the build
+// instead of publishing a number the installers do not carry.
+check('update number bump requires every file to agree', /disagrees across files/.test(bump));
 // The version and the update number must never drift apart again.
 check('update number bump derives the version from the number', bump.includes('1.0.${updateNumber}'));
+
+console.log('version numbering');
+const { spawnSync } = require('node:child_process');
+const lockDoc = fs.existsSync(path.join(ROOT, 'package-lock.json'))
+  ? JSON.parse(fs.readFileSync(path.join(ROOT, 'package-lock.json'), 'utf8'))
+  : null;
+const repositoryCatalogDoc = fs.existsSync(path.join(ROOT, 'catalog.json'))
+  ? JSON.parse(fs.readFileSync(path.join(ROOT, 'catalog.json'), 'utf8'))
+  : null;
+const fallbackCatalogDoc = JSON.parse(
+  fs.readFileSync(path.join(ROOT, 'resources', 'catalog.fallback.json'), 'utf8')
+);
+const updateNumber = pkg.updateNumber;
+const aligned = `1.0.${updateNumber}`;
+check(
+  'updateNumber is a positive integer',
+  Number.isInteger(updateNumber) && updateNumber > 0,
+  String(updateNumber)
+);
+check('package.json version mirrors the update number', pkg.version === aligned, `${pkg.version} vs ${aligned}`);
+check(
+  'package-lock.json carries the same version',
+  Boolean(lockDoc) && lockDoc.version === aligned && lockDoc.packages?.['']?.version === aligned,
+  lockDoc && `${lockDoc.version} / ${lockDoc.packages?.['']?.version}`
+);
+check(
+  'both catalogs carry the same number and version',
+  Boolean(repositoryCatalogDoc) &&
+    repositoryCatalogDoc.app?.updateNumber === updateNumber &&
+    repositoryCatalogDoc.app?.latestVersion === aligned &&
+    fallbackCatalogDoc.app?.updateNumber === updateNumber &&
+    fallbackCatalogDoc.app?.latestVersion === aligned,
+  `${repositoryCatalogDoc?.app?.latestVersion} / ${fallbackCatalogDoc.app?.latestVersion}`
+);
+// Exercise the bump itself: the next number is exactly +1...
+const dryRun = spawnSync(process.execPath, [bumpPath, '--dry-run'], { cwd: ROOT, encoding: 'utf8' });
+check(
+  'bump dry run plans exactly the next number',
+  dryRun.status === 0 && dryRun.stdout.trim() === String(updateNumber + 1),
+  `${dryRun.stdout?.trim()} (status ${dryRun.status})`
+);
+// ...and a jump is refused before anything is written, so no gap can appear.
+const numberedFiles = [
+  'package.json',
+  'package-lock.json',
+  'catalog.json',
+  path.join('resources', 'catalog.fallback.json'),
+];
+const digest = () =>
+  numberedFiles
+    .map((relativePath) => crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, relativePath))).digest('hex'))
+    .join(':');
+const beforeSkip = digest();
+const skip = spawnSync(process.execPath, [bumpPath, '--to', String(updateNumber + 2)], { cwd: ROOT, encoding: 'utf8' });
+check(
+  'bump refuses a skipped version',
+  skip.status !== 0 && /no skipped versions/.test(skip.stderr || ''),
+  `status ${skip.status}`
+);
+check('refused bump leaves every file untouched', digest() === beforeSkip);
+// The workflow applies the same rule on both ends of a run.
+check(
+  'release workflow refuses to plan a skipped number',
+  /numbers move one step at a time/.test(releaseWorkflow)
+);
+check(
+  'release workflow refuses to publish a skipped number',
+  /a version would be skipped/.test(releaseWorkflow)
+);
 check(
   'release workflow derives the planned version from the update number',
   releaseWorkflow.includes('version="1.0.$update_number"')
