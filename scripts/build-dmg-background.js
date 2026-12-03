@@ -16,18 +16,20 @@
  *     wordmark (src/assets/kyrolll-wordmark.svg) plus the tracked-out MANAGER
  *     set in the app's mono face, matching the app header one-to-one,
  *   - a crisp white dotted arrow between the two top icon slots,
- *   - two short caption lines under the launch button: what the button does,
- *     and that it clears macOS's first-launch block — no Terminal command,
- *     the button does that work,
+ *   - three short caption lines to the LEFT of the launch button: what the
+ *     button does, and that it clears macOS's first-launch block — no Terminal
+ *     command, the button does that work,
+ *   - a small solid white arrow from those caption lines into the launch
+ *     button, so it is obvious which tile the text is talking about,
  *   - the release line at the bottom: the KYROlll wordmark plus the current
  *     version only. The internal update generation is deliberately left out of
  *     the installer art.
  *
  * The vertical rhythm keeps Finder's icon labels clear of every text band:
  * logo (40-71), icon row (107-223 including the app label), launch button
- * (237-357 including its label), caption (366-400), release line (478-494).
- * Every band ends well inside the 512 pt content area, so nothing is clipped
- * and the DMG never needs scrolling.
+ * (237-357 including its label), caption (259-310, left of the button),
+ * release line (478-494). Every band ends well inside the 512 pt content area,
+ * so nothing is clipped and the DMG never needs scrolling.
  *
  * It writes:
  *   build/dmg-background.png     (660x540, 1x)
@@ -53,7 +55,17 @@ const RIGHT_X = 480;
 const ICON_Y = 155;
 const ICON_SIZE = 96;
 const LOGO_Y = 40;
-const CAPTION_Y = 366;
+const LAUNCH_X = 330;
+const LAUNCH_Y = 285;
+const LAUNCH_SIZE = 96;
+// The explanation sits left of the launch button, right-aligned so its ragged
+// edge faces the arrow, and the arrow points straight into the launch tile.
+const CAPTION_TOP = 259;
+const CAPTION_RIGHT = 232;
+const CAPTION_WIDTH = 190;
+const ARROW_START = 238;
+const ARROW_END = 267;
+const ARROW_HEAD = 280;
 const VERSION_Y = 478;
 
 // Keep the artwork in step with the build: the DMG names the release it ships.
@@ -128,17 +140,33 @@ function html(scale) {
     border-right: ${px(3)} solid #ffffff;
     transform: rotate(45deg);
   }
-  /* Two caption lines under the launch button: what it does, and the unblock
-     case. Both sit below Finder's icon labels, so no label can cover them. */
+  /* Short caption lines left of the launch button: what it does, and the
+     unblock case. Kept clear of the app label above and of the arrow. */
   .caption {
-    position: absolute; left: 0; right: 0; top: ${px(CAPTION_Y)};
-    text-align: center;
-    font-size: ${px(11.5)}; line-height: ${px(17)};
+    position: absolute; top: ${px(CAPTION_TOP)};
+    right: ${px(WIDTH - CAPTION_RIGHT)}; width: ${px(CAPTION_WIDTH)};
+    text-align: right;
+    font-size: ${px(11)}; line-height: ${px(17)};
     letter-spacing: ${px(0.1)};
     color: #b8b8b8; white-space: nowrap;
   }
   .caption .file { color: #ffffff; font-weight: 600; }
   .caption .line { display: block; }
+  /* Small solid arrow from the caption into the launch button: shaft plus a
+     triangular head, vertically centred on the launch tile. */
+  .pointer {
+    position: absolute; top: ${px(LAUNCH_Y - 2)};
+    left: ${px(ARROW_START)}; width: ${px(ARROW_END - ARROW_START)};
+    height: ${px(4)}; background: #ffffff; border-radius: ${px(2)};
+  }
+  .pointer-head {
+    position: absolute; top: ${px(LAUNCH_Y - 8)};
+    left: ${px(ARROW_END)};
+    width: 0; height: 0;
+    border-top: ${px(8)} solid transparent;
+    border-bottom: ${px(8)} solid transparent;
+    border-left: ${px(ARROW_HEAD - ARROW_END)} solid #ffffff;
+  }
   .version {
     position: absolute; left: 50%; top: ${px(VERSION_Y)};
     display: flex; align-items: center; gap: ${px(8)};
@@ -168,9 +196,12 @@ function html(scale) {
     <div class="arrow"></div>
     <div class="arrow-head"></div>
     <div class="caption">
-      <span class="line">Click <span class="file">${escapeHtml(LAUNCHER)}</span> to launch KYROlll MANAGER.</span>
-      <span class="line">If macOS blocks the first launch, it clears the block and opens the app.</span>
+      <span class="line">Click <span class="file">${escapeHtml(LAUNCHER)}</span></span>
+      <span class="line">to launch KYROlll MANAGER.</span>
+      <span class="line">Clears the first-launch block.</span>
     </div>
+    <div class="pointer"></div>
+    <div class="pointer-head"></div>
     <div class="version">
       <img src="${wordmark}" alt="KYROlll" />
       <span class="manager">MANAGER</span>

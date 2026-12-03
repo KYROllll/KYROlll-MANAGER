@@ -8,13 +8,18 @@ Gatekeeper's quarantine flag, not a damaged build.
 
 1. Open the DMG and drag **KYROlll MANAGER.app** onto the **Applications**
    folder.
-2. Click **Open KYROlll MANAGER.app** — the black tile with the white launch
-   arrow, in the same installer window. It clears the quarantine flag from the
-   installed app and opens it.
+2. Click **Open KYROlll MANAGER.app** — the black tile the small arrow in the
+   installer window points at. It clears the quarantine flag from the installed
+   app and opens it.
 
-The launch button only runs `xattr` on the installed app and then opens it —
-nothing else on the system changes. It is not notarized either, so if macOS
-blocks it on the first click, right-click it and choose **Open** once.
+The launch button is a small, signed universal app, so Finder can start it on
+both Apple Silicon and Intel Macs. The build is still not notarized, so if
+macOS blocks the first click, approve it once (right-click → **Open**, or
+System Settings → **Privacy & Security** → **Open Anyway**), then click it
+again.
+
+It only runs `xattr` on the installed app and then opens it — nothing else on
+the system changes, and Gatekeeper stays enabled.
 
 ## Or the one-line Terminal command
 

@@ -142,20 +142,83 @@ check(
   'DMG launch button stays out of the Dock',
   /<key>LSUIElement<\/key>\s*<true\/>/.test(launcherPlist)
 );
-const launcherRun = fs.existsSync(launcherExecutablePath) ? fs.readFileSync(launcherExecutablePath, 'utf8') : '';
-check('DMG launch button executable exists', Boolean(launcherRun));
-if (launcherRun) {
-  check('DMG launch button uses LF line endings', !launcherRun.includes('\r\n'));
-  check('DMG launch button is a bash script', launcherRun.startsWith('#!/bin/bash'));
+// macOS refuses to launch a downloaded bundle whose main executable is a text
+// script ("The application … can't be opened."): there is nothing Gatekeeper
+// can validate. The launch button must therefore ship a real, signable binary.
+const launcherBinary = fs.existsSync(launcherExecutablePath) ? fs.readFileSync(launcherExecutablePath) : null;
+const machoMagics = new Set([0xcafebabe, 0xbebafeca, 0xcffaedfe, 0xfeedfacf, 0xfeedface, 0xcefaedfe]);
+const launcherMagic = launcherBinary && launcherBinary.length >= 4 ? launcherBinary.readUInt32BE(0) : 0;
+const launcherIsMachO = machoMagics.has(launcherMagic);
+check('DMG launch button executable exists', Boolean(launcherBinary) && launcherBinary.length > 0);
+if (process.platform === 'darwin') {
+  check(
+    'DMG launch button ships a compiled Mach-O executable',
+    launcherIsMachO,
+    `magic 0x${launcherMagic.toString(16)} — script bundles are blocked by Gatekeeper`
+  );
+}
+if (launcherIsMachO && launcherBinary) {
+  const launcherText = launcherBinary.toString('latin1');
   // One click must be all it takes: clear quarantine, then launch the installed
   // app — no arguments, no extra Terminal typing.
-  check('DMG launch button clears the app quarantine flag', launcherRun.includes('xattr -dr com.apple.quarantine /Applications/KYROlll*'));
+  check('DMG launch button clears the app quarantine flag', launcherText.includes('com.apple.quarantine') && launcherText.includes('/usr/bin/xattr'));
+  check(
+    'DMG launch button opens the installed app',
+    launcherText.includes('/usr/bin/open') && launcherText.includes('/Applications/KYROlll MANAGER.app')
+  );
+  if (process.platform === 'darwin') {
+    // Both DMGs are built from one bundle, so the binary has to run on Apple
+    // Silicon and Intel alike.
+    let archs = '';
+    try {
+      archs = execFileSync('lipo', ['-archs', launcherExecutablePath], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    } catch {
+      archs = '';
+    }
+    check('DMG launch button binary is universal (arm64 + x86_64)', /\barm64\b/.test(archs) && /\bx86_64\b/.test(archs), archs || 'lipo unavailable');
+    // An unsigned or broken bundle shows the same unhelpful Finder alert, so
+    // the build asserts the signature instead of shipping it blind.
+    let signature = '';
+    try {
+      signature = execFileSync('/bin/sh', ['-c', 'codesign -dvvv "$1" 2>&1', 'codesign', launcherBundlePath], { encoding: 'utf8' });
+    } catch {
+      signature = '';
+    }
+    check('DMG launch button bundle is ad-hoc signed', /Signature=adhoc/.test(signature));
+    let verified = false;
+    let verifyDetail = '';
+    try {
+      execFileSync('codesign', ['--verify', '--strict', launcherBundlePath], { stdio: ['ignore', 'pipe', 'pipe'] });
+      verified = true;
+    } catch (error) {
+      verifyDetail = String(error.stderr || error.message).trim().split('\n')[0];
+    }
+    check('DMG launch button bundle passes signature verification', verified, verifyDetail);
+  }
+} else if (launcherBinary) {
+  const launcherRun = launcherBinary.toString('utf8');
+  check('DMG launch button uses LF line endings', !launcherRun.includes('\r\n'));
+  check('DMG launch button is a bash script', launcherRun.startsWith('#!/bin/bash'));
+  check('DMG launch button clears the app quarantine flag', launcherRun.includes('xattr -dr com.apple.quarantine'));
   check('DMG launch button opens the installed app', launcherRun.includes('open "$APP"') && launcherRun.includes('/Applications/KYROlll MANAGER.app'));
 }
 // Windows has no Unix permissions in the working tree, so assert the mode the
 // generator writes instead of the checked-out one.
 const launcherGenerator = fs.existsSync(launcherScriptPath) ? fs.readFileSync(launcherScriptPath, 'utf8') : '';
 check('DMG launch button generator marks the executable as runnable', /0o755/.test(launcherGenerator));
+// The launcher is compiled universal and ad-hoc signed on the build host.
+check(
+  'DMG launch button generator compiles a universal binary',
+  /'-arch',\s*\n?\s*'arm64'/.test(launcherGenerator) && /'-arch',\s*\n?\s*'x86_64'/.test(launcherGenerator)
+);
+check(
+  'DMG launch button generator signs and verifies the bundle',
+  /codesign/.test(launcherGenerator) && /--verify/.test(launcherGenerator) && /--sign/.test(launcherGenerator)
+);
+check(
+  'DMG launch button generator clears stale attributes before signing',
+  /xattr',\s*\['-cr'/.test(launcherGenerator)
+);
 if (process.platform !== 'win32' && fs.existsSync(launcherExecutablePath)) {
   const mode = fs.statSync(launcherExecutablePath).mode;
   check('DMG launch button executable is executable', (mode & 0o111) !== 0, `mode ${(mode & 0o777).toString(8)}`);
@@ -273,24 +336,36 @@ if (background) {
     `${countPixels(60, 600, 88, 140, 8)} lit pixel(s)`
   );
   // The launch button slot is Finder's to fill (icon plus label), so the plate
-  // must stay black there and the caption must start below the label.
-  check('DMG launch button slot is clear', countPixels(260, 400, 230, 356, 8) === 0);
+  // must stay black around it and the caption/arrow must stop at its left edge.
+  check('DMG launch button slot is clear', countPixels(284, 400, 230, 356, 8) === 0);
   check(
     'DMG caption clears the launch button label',
     countPixels(60, 600, 338, 362, 8) === 0,
     `${countPixels(60, 600, 338, 362, 8)} lit pixel(s)`
   );
   check('DMG white dotted arrow spans the icon gap', countPixels(248, 412, 143, 167, 600) > 60);
-  check('DMG names the launch button in its caption', countPixels(100, 560, 366, 380, 90) > 80);
+  // The explanation now sits left of the launch button, its ragged edge facing
+  // the pointer arrow that ends at the button's tile.
+  check('DMG caption sits left of the launch button', countPixels(30, 234, 255, 314, 90) > 120);
+  check('DMG caption names the launch button', countPixels(30, 234, 257, 276, 90) > 60);
   check(
     'DMG caption explains the unblock step',
-    countPixels(100, 560, 384, 398, 90) > 80,
-    `${countPixels(100, 560, 384, 398, 90)} lit pixel(s)`
+    countPixels(30, 234, 291, 312, 90) > 60,
+    `${countPixels(30, 234, 291, 312, 90)} lit pixel(s)`
   );
-  // Two lines, fully inside the window: nothing is clipped at either edge.
+  // The caption is fully inside the window: nothing is clipped at the edge.
+  check('DMG caption fits inside the window', countPixels(0, 28, 255, 314, 8) === 0);
+  // A small solid arrow runs from the caption into the launch tile, so the
+  // button is unmistakably the thing the text is talking about.
   check(
-    'DMG caption fits inside the window',
-    countPixels(0, 120, 364, 400, 8) === 0 && countPixels(540, 659, 364, 400, 8) === 0
+    'DMG pointer arrow runs from the caption to the launch button',
+    countPixels(236, 282, 276, 294, 700) > 120,
+    `${countPixels(236, 282, 276, 294, 700)} lit pixel(s)`
+  );
+  check(
+    'DMG pointer arrow tip reaches the launch button',
+    countPixels(262, 282, 278, 292, 700) > 40,
+    `${countPixels(262, 282, 278, 292, 700)} lit pixel(s)`
   );
   // The Terminal one-liner is gone from the plate: the launch button does that
   // work, so the band between the caption and the version line stays black.
@@ -359,7 +434,13 @@ check(
 check('DMG artwork caption points at the launch button', /to launch KYROlll MANAGER/.test(dmgArtwork));
 check(
   'DMG artwork caption explains the unblock step',
-  /clears the block and opens the app/.test(dmgArtwork)
+  /Clears the first-launch block/.test(dmgArtwork)
+);
+// The explanation is only useful if it points at the launch button: a short
+// arrow from the caption into the tile does that.
+check(
+  'DMG artwork draws a pointer arrow from the caption to the launch button',
+  /class="pointer"/.test(dmgArtwork) && /\.pointer-head/.test(dmgArtwork) && /border-left/.test(dmgArtwork)
 );
 check('docs/INSTALL.md documents the launch button app', installDoc.includes('Open KYROlll MANAGER.app'));
 
