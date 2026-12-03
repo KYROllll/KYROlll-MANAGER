@@ -180,9 +180,11 @@ notices the higher number on its next check and offers the update.
    numbering repair), the workflow publishes exactly that version and number
    instead of skipping ahead, so its assets and catalogs match.
 
-   Never put a skip marker such as `[skip ci]` in a commit message: GitHub
-   skips the whole run for that push, so nothing is built or published. The
-   workflow adds that marker to its own metadata commit only.
+   Every push builds, whatever the commit message says. A skip marker such as
+   `[skip ci]` makes GitHub drop the whole run, which leaves the latest release
+   serving the previous build, so do not use one. The workflow does not either:
+   its own metadata commit is pushed with the job's `GITHUB_TOKEN`, which does
+   not start a run, and the plan job ignores bot pushes.
 
 2. The workflow takes it from there:
 
@@ -204,16 +206,18 @@ notices the higher number on its next check and offers the update.
      (replacing the assets when the tag exists), hashes them, and writes their
      real `size` and `sha256` into `catalog.json` and
      `resources/catalog.fallback.json` (`node scripts/sync-app-release-catalog.js`).
-     It then commits `package.json`, both catalogs and the redrawn DMG plate as
-     **one** commit with `[skip ci]`.
+     Before that commit it reads the release back and fails if any installer is
+     missing or its size/checksum differs from the catalogs, so a stale upload
+     cannot be published. It then commits `package.json`, both catalogs and the
+     redrawn DMG plate as **one** commit.
    - That single commit is what raises the number the app sees, so the catalogs
      and the assets can never disagree — nothing is committed before the
      installers are live, and a failed run leaves both at the previous number.
    - The release description stays at two lines on purpose; the update is
      announced inside the app.
    - Runs are serialised (`concurrency: app-release-main`), so two quick pushes
-     publish two numbers instead of racing, and the `[skip ci]` commit cannot
-     start another build.
+     publish two numbers instead of racing, and the workflow's own metadata
+     commit cannot start another build.
 
    Only `npm run verify:build` runs on the runners; the Electron smoke suites
    (`npm test`, `npm run smoke:ui`) need a desktop session, so run them before
@@ -232,12 +236,12 @@ notices the higher number on its next check and offers the update.
      --win       release/KYROlll-MANAGER-Setup-1.0.4.exe
    gh release upload v1.0.4 release/*.dmg release/*.exe --clobber
    git add package.json package-lock.json catalog.json resources/catalog.fallback.json build
-   git commit -m "Publish KYROlll MANAGER 1.0.4 update 4 [skip ci]"
+   git commit -m "Publish KYROlll MANAGER 1.0.4 update 4"
    git push origin main
    ```
 
-   `[skip ci]` keeps the repair from publishing yet another number; the next
-   normal push picks up from the number you just published.
+   The push is treated like any other: the workflow plans `1.0.5` from it, so a
+   repair is followed by a normal release instead of a silently skipped run.
 
    The catalog holds the app metadata the app falls back on offline. The app
    prefers the GitHub release feed when it is newer than the catalog, so the

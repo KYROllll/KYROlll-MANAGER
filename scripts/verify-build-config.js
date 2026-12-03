@@ -290,8 +290,21 @@ check('catalog sync script exists', Boolean(catalogSync));
 check('release workflow exists', Boolean(releaseWorkflow));
 check('release workflow runs on pushes to main', /push:\s*\n\s*branches:\s*\n\s*-\s*main/.test(releaseWorkflow));
 check('release workflow may write releases', /permissions:\s*\n\s*contents:\s*write/.test(releaseWorkflow));
+// A push must ship whatever its message says: skipping runs by commit text is
+// how the latest release ends up pointing at an older build.
+check(
+  'release workflow does not skip pushes by commit message',
+  !/git commit[^\n]*\[skip ci\]/.test(releaseWorkflow) &&
+    !/contains\(github\.event\.head_commit\.message/.test(releaseWorkflow)
+);
 // A release commit pushed by the workflow must never start another build.
-check('release workflow ignores its own release commit', /\[skip ci\]/.test(releaseWorkflow) && /github-actions\[bot\]/.test(releaseWorkflow));
+check('release workflow ignores its own release commit', /github-actions\[bot\]/.test(releaseWorkflow));
+// Assets are checked against the catalogs before they are committed as current,
+// so a stale upload fails the run instead of being advertised.
+check(
+  'release workflow checks the live assets against the catalogs',
+  /releases\/tags\/\$TAG/.test(releaseWorkflow) && /catalog size and checksum/.test(releaseWorkflow)
+);
 // Two pushes must not build and publish the same update number in parallel.
 check('release workflow serialises releases', /concurrency:[\s\S]{0,80}group:\s*app-release-main/.test(releaseWorkflow));
 // Every push advances the update number, so the installed app sees a newer

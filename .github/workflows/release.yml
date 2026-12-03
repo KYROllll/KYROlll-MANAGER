@@ -16,9 +16,12 @@ name: Publish app release
 #                (and the redrawn plate) as ONE commit.
 #
 # Nothing is committed before the assets are live, so the catalog never
-# advertises a download that 404s or a checksum for a build it does not carry.
-# The workflow's own commit carries `[skip ci]` and bot pushes are ignored, so
-# publishing cannot loop.
+# advertises a download that 404s or a checksum for a build it does not carry,
+# and the live assets are checked against the catalogs before that commit is
+# made. Publishing cannot loop: the metadata commit is pushed with the job's
+# GITHUB_TOKEN (which does not start workflows) and the plan job ignores bot
+# pushes, so no `[skip ci]` marker is used. That matters because a skip marker
+# silently leaves the latest release pointing at an older build.
 #
 # Installers are unsigned, so `CSC_IDENTITY_AUTO_DISCOVERY=false` keeps
 # electron-builder from hunting for a certificate the runners do not have.
@@ -41,7 +44,10 @@ concurrency:
 jobs:
   plan:
     name: Plan the next update number
-    if: github.event_name == 'workflow_dispatch' || (github.actor != 'github-actions[bot]' && !contains(github.event.head_commit.message || '', '[skip ci]'))
+    # Every push to `main` ships, whatever its message. Only the workflow's own
+    # metadata push is skipped, which keeps the loop closed without asking
+    # anybody to remember a skip marker.
+    if: github.event_name == 'workflow_dispatch' || github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -304,6 +310,44 @@ jobs:
           set -euo pipefail
           gh release upload "$TAG" dist/*.dmg dist/*.exe --clobber
 
+      # The release is what the app tells people to download, so prove it now
+      # carries exactly the bytes both catalogs describe. A failed upload that
+      # left an older asset under the same name stops the run here instead of
+      # being committed as the current release.
+      - name: Confirm the live assets match the catalogs
+        run: |
+          set -euo pipefail
+          gh api "repos/${{ github.repository }}/releases/tags/$TAG" > live-release.json
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const { downloads } = JSON.parse(fs.readFileSync('catalog.json', 'utf8')).app;
+          const live = JSON.parse(fs.readFileSync('live-release.json', 'utf8')).assets || [];
+          const problems = [];
+          for (const [key, entry] of Object.entries(downloads)) {
+            const name = entry.url.split('/').pop();
+            const asset = live.find((item) => item.name === name);
+            if (!asset) {
+              problems.push(`${name} is missing from ${process.env.TAG}`);
+              continue;
+            }
+            if (asset.state && asset.state !== 'uploaded') {
+              problems.push(`${name} is ${asset.state}`);
+            }
+            if (asset.size !== entry.size) {
+              problems.push(`${name} is ${asset.size} bytes, the catalog says ${entry.size}`);
+            }
+            const digest = String(asset.digest || '').replace(/^sha256:/, '');
+            if (digest && digest !== entry.sha256) {
+              problems.push(`${name} has sha256 ${digest}, the catalog says ${entry.sha256}`);
+            }
+          }
+          if (problems.length) {
+            for (const problem of problems) console.error(problem);
+            process.exit(1);
+          }
+          console.log(`${process.env.TAG} carries all ${Object.keys(downloads).length} installers with the catalog size and checksum`);
+          NODE
+
       - name: Commit the new release metadata
         run: |
           set -euo pipefail
@@ -317,7 +361,10 @@ jobs:
             echo "Nothing to commit for $VERSION update $UPDATE_NUMBER."
             exit 0
           fi
-          git commit -m "Publish KYROlll MANAGER $VERSION update $UPDATE_NUMBER [skip ci]"
+          # No `[skip ci]`: this push cannot start a run anyway (GITHUB_TOKEN
+          # pushes are not workflow triggers), and a marker here used to make
+          # the next human push with the same habit skip its own release.
+          git commit -m "Publish KYROlll MANAGER $VERSION update $UPDATE_NUMBER"
           git fetch --quiet origin main
           if [ "$(git rev-parse origin/main)" != "$(git rev-parse HEAD)" ]; then
             git rebase origin/main
