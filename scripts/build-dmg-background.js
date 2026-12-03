@@ -3,9 +3,11 @@
 /**
  * Render the KYROlll MANAGER DMG background.
  *
- * The installer window is 660x500 pt with 96 pt icons: the app sits at
- * (180, 155), the /Applications link at (480, 155), and the launch command
- * `Open KYROlll MANAGER.command` at (330, 285).
+ * The installer window is 660x380 pt with 96 pt icons: the app sits at
+ * (180, 155) and the /Applications link at (480, 155). No launcher file ships
+ * in the DMG: a quarantined `.command` is what Gatekeeper reports as damaged,
+ * so the window carries two items and sends the first-launch fix to
+ * kyrolll.store / docs/INSTALL.md.
  *
  * This draws:
  *
@@ -13,25 +15,22 @@
  *   - the authentic KYROlll MANAGER lockup at the top: the real KYROlll
  *     wordmark (src/assets/kyrolll-wordmark.svg) plus the tracked-out MANAGER
  *     set in the app's mono face, matching the app header one-to-one,
- *   - a crisp white dotted arrow between the two top icon slots,
- *   - three short caption lines to the LEFT of the launch command: what it
- *     does, its file name, and that it clears macOS's first-launch block — no
- *     Terminal command to copy, the file does that work,
- *   - a small solid white arrow from those caption lines into the launch
- *     command, so it is obvious which item the text is talking about,
+ *   - a crisp white dotted arrow between the two icon slots,
+ *   - three short centred caption lines under the icons: drag the app into
+ *     Applications, where the one-click Terminal fix lives (kyrolll.store),
+ *     and where the full steps are written down (docs/INSTALL.md),
  *   - the release line at the bottom: the KYROlll wordmark plus the current
  *     version only. The internal update generation is deliberately left out of
  *     the installer art.
  *
  * The vertical rhythm keeps Finder's icon labels clear of every text band:
- * logo (40-71), icon row (107-223 including the app label), launch command
- * (237-357 including its label), caption (259-310, left of the command),
- * release line (478-494). Every band ends well inside the 512 pt content area,
- * so nothing is clipped and the DMG never needs scrolling.
+ * logo (40-71), icon row (107-223 including the app label), caption (244-298),
+ * release line (336-352) and 28 pt of bottom margin — the plate ends right
+ * below the footer instead of leaving an empty band under it.
  *
  * It writes:
- *   build/dmg-background.png     (660x540, 1x)
- *   build/dmg-background@2x.png  (1320x1080, Retina)
+ *   build/dmg-background.png     (660x380, 1x)
+ *   build/dmg-background@2x.png  (1320x760, Retina)
  *
  * electron-builder combines the pair into a Retina TIFF via `tiffutil`, so the
  * black plate, arrow and wordmark stay crisp on every display.
@@ -47,31 +46,24 @@ const WORDMARK_PNG = path.join(ROOT, 'src', 'assets', 'kyrolll-wordmark.png');
 const OUT = path.join(ROOT, 'build', 'dmg-background.png');
 
 const WIDTH = 660;
-const HEIGHT = 500;
+const HEIGHT = 380;
 const LEFT_X = 180;
 const RIGHT_X = 480;
 const ICON_Y = 155;
 const ICON_SIZE = 96;
 const LOGO_Y = 40;
-const LAUNCH_X = 330;
-const LAUNCH_Y = 285;
-const LAUNCH_SIZE = 96;
-// The explanation sits left of the launch command, right-aligned so its ragged
-// edge faces the arrow, and the arrow points straight into the launch tile.
-const CAPTION_TOP = 259;
-const CAPTION_RIGHT = 232;
-const CAPTION_WIDTH = 190;
-const ARROW_START = 238;
-const ARROW_END = 267;
-const ARROW_HEAD = 280;
-const VERSION_Y = 478;
+// The instructions sit centred under the icon row, clear of the app label.
+const CAPTION_TOP = 244;
+const CAPTION_WIDTH = 620;
+const VERSION_Y = 336;
 
 // Keep the artwork in step with the build: the DMG names the release it ships.
 const pkg = require(path.join(ROOT, 'package.json'));
 const VERSION = pkg.version;
 
-// The launch command that ships inside the DMG (see build.dmg.contents).
-const LAUNCHER = 'Open KYROlll MANAGER.command';
+// Where the one-click Terminal fix and the written steps live.
+const SITE = 'kyrolll.store';
+const DOC_PATH = 'docs/INSTALL.md';
 
 /** Load the wordmark as a data URI; prefer the vector asset for crisp type. */
 function wordmarkSource() {
@@ -138,34 +130,19 @@ function html(scale) {
     border-right: ${px(3)} solid #ffffff;
     transform: rotate(45deg);
   }
-  /* Short caption lines left of the launch command: what it does, its file
-     name, and the unblock case. Kept clear of the app label above and of the
-     arrow. */
+  /* Centred instructions under the icon row: install by drag, then where the
+     one-click Terminal fix and the full steps live. */
   .caption {
-    position: absolute; top: ${px(CAPTION_TOP)};
-    right: ${px(WIDTH - CAPTION_RIGHT)}; width: ${px(CAPTION_WIDTH)};
-    text-align: right;
-    font-size: ${px(11)}; line-height: ${px(17)};
+    position: absolute; top: ${px(CAPTION_TOP)}; left: 50%;
+    width: ${px(CAPTION_WIDTH)}; transform: translateX(-50%);
+    text-align: center;
+    font-size: ${px(11)}; line-height: ${px(18)};
     letter-spacing: ${px(0.1)};
     color: #b8b8b8; white-space: nowrap;
   }
-  .caption .file { color: #ffffff; font-weight: 600; }
   .caption .line { display: block; }
-  /* Small solid arrow from the caption into the launch command: shaft plus a
-     triangular head, vertically centred on the launch tile. */
-  .pointer {
-    position: absolute; top: ${px(LAUNCH_Y - 2)};
-    left: ${px(ARROW_START)}; width: ${px(ARROW_END - ARROW_START)};
-    height: ${px(4)}; background: #ffffff; border-radius: ${px(2)};
-  }
-  .pointer-head {
-    position: absolute; top: ${px(LAUNCH_Y - 8)};
-    left: ${px(ARROW_END)};
-    width: 0; height: 0;
-    border-top: ${px(8)} solid transparent;
-    border-bottom: ${px(8)} solid transparent;
-    border-left: ${px(ARROW_HEAD - ARROW_END)} solid #ffffff;
-  }
+  .caption .install { font-size: ${px(12)}; color: #ffffff; font-weight: 600; }
+  .caption .site { color: #ffffff; font-weight: 600; }
   .version {
     position: absolute; left: 50%; top: ${px(VERSION_Y)};
     display: flex; align-items: center; gap: ${px(8)};
@@ -195,12 +172,10 @@ function html(scale) {
     <div class="arrow"></div>
     <div class="arrow-head"></div>
     <div class="caption">
-      <span class="line">Click to install and launch.</span>
-      <span class="line file">${escapeHtml(LAUNCHER)}</span>
-      <span class="line">Clears the first-launch block.</span>
+      <span class="line install">Drag KYROlll MANAGER into Applications.</span>
+      <span class="line">First launch blocked? One-click Terminal fix at <span class="site">${escapeHtml(SITE)}</span></span>
+      <span class="line">Full steps: ${escapeHtml(DOC_PATH)}</span>
     </div>
-    <div class="pointer"></div>
-    <div class="pointer-head"></div>
     <div class="version">
       <img src="${wordmark}" alt="KYROlll" />
       <span class="manager">MANAGER</span>
@@ -248,7 +223,7 @@ async function main() {
   fs.writeFileSync(OUT, standard.toPNG());
   const size = standard.getSize();
   console.log(`wrote build/dmg-background.png (${size.width}x${size.height})`);
-  console.log(`version v${VERSION} · launch command ${LAUNCHER}`);
+  console.log(`version v${VERSION} · first-launch fix at ${SITE} (${DOC_PATH})`);
 
   app.quit();
 }

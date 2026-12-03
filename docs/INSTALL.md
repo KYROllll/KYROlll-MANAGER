@@ -4,39 +4,36 @@ The app is not notarized, so macOS may show **"KYROlll MANAGER is damaged and
 can't be opened"** or **"Apple could not verify…"** after the download. This is
 Gatekeeper's quarantine flag, not a damaged build.
 
-## Fastest route: the launch command inside the installer
+The installer window carries just two items: **KYROlll MANAGER.app** and the
+**Applications** folder, with a dotted arrow between them.
 
-1. Double-click **Open KYROlll MANAGER.command** — the tile the small arrow in
-   the installer window points at. You do not need to drag the app anywhere
-   first.
-2. Terminal opens and shows each step: it copies KYROlll MANAGER into
-   `/Applications` if it is not there yet, clears the quarantine flag, and
-   launches the app immediately. Close the Terminal window when it says
-   **Done**.
+## Install
 
-The trigger is a plain script handed to Terminal, not an app bundle, so there
-is no unnotarized bundle for macOS to refuse. The first time, macOS may still
-ask whether to open a file that came from the internet: choose **Open**, or
-right-click the file and choose **Open**.
+1. Drag **KYROlll MANAGER.app** onto the **Applications** folder in the
+   installer window (or open the DMG and drag it there in Finder).
+2. Eject the installer and open KYROlll MANAGER from **Applications**.
 
-The script only does three things: a local copy into `/Applications`, `xattr -dr
-com.apple.quarantine` on the installed app, and `open`. Nothing else on the
-system changes, and Gatekeeper stays enabled.
+On the first launch macOS may refuse to open the app. That is the quarantine
+flag, and the fix is one command.
 
-## Or the one-line Terminal command
+## First launch blocked? One-click Terminal fix
 
-If you prefer Terminal, paste this and press Return:
+Open **[kyrolll.store](https://kyrolll.store)** and use its one-click Terminal
+installer: it clears the quarantine flag from the installed app and opens it.
+Nothing else on the system changes, and Gatekeeper stays enabled.
+
+If you would rather paste the command yourself, this is all it does:
 
 ```bash
 xattr -dr com.apple.quarantine /Applications/KYROlll*
 ```
 
-Open the app again once the command finishes.
+Then open the app again from **Applications**.
 
 ## If the downloaded DMG itself is blocked
 
-Run this before mounting the installer — it clears the quarantine flag from the
-downloaded DMG and opens it:
+Clear the quarantine flag from the downloaded DMG before mounting it, then open
+it:
 
 ```bash
 xattr -dr com.apple.quarantine ~/Downloads/KYROlll-MANAGER-*.dmg && open ~/Downloads/KYROlll-MANAGER-*.dmg
@@ -44,9 +41,11 @@ xattr -dr com.apple.quarantine ~/Downloads/KYROlll-MANAGER-*.dmg && open ~/Downl
 
 ## Notes
 
-- The launch command and the commands above remove only the
-  `com.apple.quarantine` attribute from the installed app or the downloaded
-  file; they do not disable Gatekeeper for the whole system.
-- The launch command installs the app itself. If the copy is blocked, it says so
-  in the Terminal window and opens the Applications folder: drag
-  **KYROlll MANAGER.app** there and double-click the command again.
+- The commands above remove only the `com.apple.quarantine` attribute from the
+  installed app or the downloaded file; they do not disable Gatekeeper for the
+  whole system.
+- The DMG ships no `.command` or launcher app. macOS reports a quarantined
+  `.command` inside a downloaded DMG as damaged, so the installer sends you to
+  the one-click fix at kyrolll.store instead.
+- If the app still will not open, right-click **KYROlll MANAGER.app** in
+  Applications and choose **Open** once.
