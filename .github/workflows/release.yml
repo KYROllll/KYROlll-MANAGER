@@ -20,8 +20,10 @@ name: Publish app release
 # and the live assets are checked against the catalogs before that commit is
 # made. Publishing cannot loop: the metadata commit is pushed with the job's
 # GITHUB_TOKEN (which does not start workflows) and the plan job ignores bot
-# pushes, so no `[skip ci]` marker is used. That matters because a skip marker
-# silently leaves the latest release pointing at an older build.
+# pushes, so the workflow never writes a skip marker in a commit message.
+# That matters: GitHub drops the whole run for any push whose commit message
+# carries one, which silently leaves the latest release pointing at an older
+# build while the catalog still describes the newer one.
 #
 # Installers are unsigned, so `CSC_IDENTITY_AUTO_DISCOVERY=false` keeps
 # electron-builder from hunting for a certificate the runners do not have.
