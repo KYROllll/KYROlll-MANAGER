@@ -218,6 +218,10 @@ notices the higher number on its next check and offers the update.
    - Runs are serialised (`concurrency: app-release-main`), so two quick pushes
      publish two numbers instead of racing, and the workflow's own metadata
      commit cannot start another build.
+   - If a runner never picks a job up (the hosted macOS pool does this now and
+     then), a final **retry** job re-runs the unfinished jobs once, so one bad
+     runner does not leave the release on the previous build. The number guards
+     still stop it from publishing twice.
 
    Only `npm run verify:build` runs on the runners; the Electron smoke suites
    (`npm test`, `npm run smoke:ui`) need a desktop session, so run them before

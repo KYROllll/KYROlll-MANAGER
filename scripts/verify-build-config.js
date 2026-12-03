@@ -307,6 +307,13 @@ check(
 );
 // Two pushes must not build and publish the same update number in parallel.
 check('release workflow serialises releases', /concurrency:[\s\S]{0,80}group:\s*app-release-main/.test(releaseWorkflow));
+// A hosted runner that never picks a job up must not cost the whole release.
+check(
+  'release workflow retries a build that never started',
+  /rerun-failed-jobs/.test(releaseWorkflow) &&
+    /github\.run_attempt < 3/.test(releaseWorkflow) &&
+    /actions: write/.test(releaseWorkflow)
+);
 // Every push advances the update number, so the installed app sees a newer
 // build without a version bump.
 check(

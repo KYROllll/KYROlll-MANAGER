@@ -1,3 +1,8 @@
 # The DMG helper is run by bash, so its shebang must never be checked out with
 # CRLF — Windows clones would otherwise break the double-click install.
 *.command text eol=lf
+
+# The in-DMG command sheet is pasted into Terminal and its line endings are
+# verified on every platform. Without this, a Windows checkout converts it to
+# CRLF, the build check fails, and the release stops before it publishes.
+"build/Terminal Fix & Launch.txt" text eol=lf

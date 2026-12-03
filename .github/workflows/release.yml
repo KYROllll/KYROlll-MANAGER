@@ -13,7 +13,9 @@ name: Publish app release
 #                NSIS installer;
 #   4. publish — uploads the three installers, writes their real size + SHA-256
 #                into both catalogs, and commits package.json + both catalogs
-#                (and the redrawn plate) as ONE commit.
+#                (and the redrawn plate) as ONE commit;
+#   5. retry   — re-runs the unfinished build jobs once when a runner never
+#                picked one up, which is the usual way a hosted macOS job dies.
 #
 # Nothing is committed before the assets are live, so the catalog never
 # advertises a download that 404s or a checksum for a build it does not carry,
@@ -36,6 +38,8 @@ on:
 
 permissions:
   contents: write
+  # The retry job re-runs a build that never acquired a runner.
+  actions: write
 
 # One release at a time: a second push waits for the run in flight instead of
 # building the same update number in parallel.
@@ -372,3 +376,26 @@ jobs:
             git rebase origin/main
           fi
           git push origin HEAD:main
+
+  # A hosted macOS runner occasionally never picks the job up, and GitHub then
+  # cancels it after fifteen minutes; the run dies before publish and the
+  # latest release keeps serving the previous build. Retry the unfinished jobs
+  # once instead of leaving it to the next push. The numbering guard still
+  # stops a genuinely broken build from publishing twice, and `run_attempt`
+  # bounds this to one retry per run.
+  retry:
+    name: Retry a build that never started
+    needs: [plan, macos, windows]
+    if: >-
+      github.run_attempt < 3 &&
+      (needs.macos.result == 'failure' || needs.macos.result == 'cancelled' ||
+       needs.windows.result == 'failure' || needs.windows.result == 'cancelled')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Re-run the jobs that did not finish
+        run: |
+          set -euo pipefail
+          gh api -X POST "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/rerun-failed-jobs"
+          echo "Re-running the unfinished jobs for this push."
