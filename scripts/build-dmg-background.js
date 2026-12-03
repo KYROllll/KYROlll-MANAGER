@@ -3,11 +3,9 @@
 /**
  * Render the KYROlll MANAGER DMG background.
  *
- * The installer window is 660x540 pt with 96 pt icons: the app sits at
- * (180, 155), the /Applications link at (480, 155), and the bundled launch
- * button `Open KYROlll MANAGER.app` at (330, 285). Finder reserves about 28 pt
- * for the window title bar, so the plate is 540 pt tall to keep the release
- * line at the bottom fully visible instead of clipped/scrolled away.
+ * The installer window is 660x500 pt with 96 pt icons: the app sits at
+ * (180, 155), the /Applications link at (480, 155), and the launch command
+ * `Open KYROlll MANAGER.command` at (330, 285).
  *
  * This draws:
  *
@@ -16,18 +14,18 @@
  *     wordmark (src/assets/kyrolll-wordmark.svg) plus the tracked-out MANAGER
  *     set in the app's mono face, matching the app header one-to-one,
  *   - a crisp white dotted arrow between the two top icon slots,
- *   - three short caption lines to the LEFT of the launch button: what the
- *     button does, and that it clears macOS's first-launch block — no Terminal
- *     command, the button does that work,
+ *   - three short caption lines to the LEFT of the launch command: what it
+ *     does, its file name, and that it clears macOS's first-launch block — no
+ *     Terminal command to copy, the file does that work,
  *   - a small solid white arrow from those caption lines into the launch
- *     button, so it is obvious which tile the text is talking about,
+ *     command, so it is obvious which item the text is talking about,
  *   - the release line at the bottom: the KYROlll wordmark plus the current
  *     version only. The internal update generation is deliberately left out of
  *     the installer art.
  *
  * The vertical rhythm keeps Finder's icon labels clear of every text band:
- * logo (40-71), icon row (107-223 including the app label), launch button
- * (237-357 including its label), caption (259-310, left of the button),
+ * logo (40-71), icon row (107-223 including the app label), launch command
+ * (237-357 including its label), caption (259-310, left of the command),
  * release line (478-494). Every band ends well inside the 512 pt content area,
  * so nothing is clipped and the DMG never needs scrolling.
  *
@@ -58,7 +56,7 @@ const LOGO_Y = 40;
 const LAUNCH_X = 330;
 const LAUNCH_Y = 285;
 const LAUNCH_SIZE = 96;
-// The explanation sits left of the launch button, right-aligned so its ragged
+// The explanation sits left of the launch command, right-aligned so its ragged
 // edge faces the arrow, and the arrow points straight into the launch tile.
 const CAPTION_TOP = 259;
 const CAPTION_RIGHT = 232;
@@ -72,8 +70,8 @@ const VERSION_Y = 478;
 const pkg = require(path.join(ROOT, 'package.json'));
 const VERSION = pkg.version;
 
-// The launch button that ships inside the DMG (see build.dmg.contents).
-const LAUNCHER = 'Open KYROlll MANAGER.app';
+// The launch command that ships inside the DMG (see build.dmg.contents).
+const LAUNCHER = 'Open KYROlll MANAGER.command';
 
 /** Load the wordmark as a data URI; prefer the vector asset for crisp type. */
 function wordmarkSource() {
@@ -140,8 +138,9 @@ function html(scale) {
     border-right: ${px(3)} solid #ffffff;
     transform: rotate(45deg);
   }
-  /* Short caption lines left of the launch button: what it does, and the
-     unblock case. Kept clear of the app label above and of the arrow. */
+  /* Short caption lines left of the launch command: what it does, its file
+     name, and the unblock case. Kept clear of the app label above and of the
+     arrow. */
   .caption {
     position: absolute; top: ${px(CAPTION_TOP)};
     right: ${px(WIDTH - CAPTION_RIGHT)}; width: ${px(CAPTION_WIDTH)};
@@ -152,7 +151,7 @@ function html(scale) {
   }
   .caption .file { color: #ffffff; font-weight: 600; }
   .caption .line { display: block; }
-  /* Small solid arrow from the caption into the launch button: shaft plus a
+  /* Small solid arrow from the caption into the launch command: shaft plus a
      triangular head, vertically centred on the launch tile. */
   .pointer {
     position: absolute; top: ${px(LAUNCH_Y - 2)};
@@ -196,8 +195,8 @@ function html(scale) {
     <div class="arrow"></div>
     <div class="arrow-head"></div>
     <div class="caption">
-      <span class="line">Click <span class="file">${escapeHtml(LAUNCHER)}</span></span>
-      <span class="line">to launch KYROlll MANAGER.</span>
+      <span class="line">Click to install and launch.</span>
+      <span class="line file">${escapeHtml(LAUNCHER)}</span>
       <span class="line">Clears the first-launch block.</span>
     </div>
     <div class="pointer"></div>
@@ -249,7 +248,7 @@ async function main() {
   fs.writeFileSync(OUT, standard.toPNG());
   const size = standard.getSize();
   console.log(`wrote build/dmg-background.png (${size.width}x${size.height})`);
-  console.log(`version v${VERSION} · launch button ${LAUNCHER}`);
+  console.log(`version v${VERSION} · launch command ${LAUNCHER}`);
 
   app.quit();
 }
