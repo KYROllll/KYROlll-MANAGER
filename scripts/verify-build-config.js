@@ -159,8 +159,12 @@ if (process.platform === 'darwin') {
 }
 if (launcherIsMachO && launcherBinary) {
   const launcherText = launcherBinary.toString('latin1');
-  // One click must be all it takes: clear quarantine, then launch the installed
-  // app — no arguments, no extra Terminal typing.
+  // One click must be all it takes: the tile hands the bundled script to
+  // Terminal so the user watches it clear quarantine and open the app.
+  check(
+    'DMG launch button opens the bundled Terminal flow',
+    launcherText.includes('Terminal') && launcherText.includes('unblock.command')
+  );
   check('DMG launch button clears the app quarantine flag', launcherText.includes('com.apple.quarantine') && launcherText.includes('/usr/bin/xattr'));
   check(
     'DMG launch button opens the installed app',
@@ -196,16 +200,50 @@ if (launcherIsMachO && launcherBinary) {
     check('DMG launch button bundle passes signature verification', verified, verifyDetail);
   }
 } else if (launcherBinary) {
-  const launcherRun = launcherBinary.toString('utf8');
-  check('DMG launch button uses LF line endings', !launcherRun.includes('\r\n'));
-  check('DMG launch button is a bash script', launcherRun.startsWith('#!/bin/bash'));
-  check('DMG launch button clears the app quarantine flag', launcherRun.includes('xattr -dr com.apple.quarantine'));
-  check('DMG launch button opens the installed app', launcherRun.includes('open "$APP"') && launcherRun.includes('/Applications/KYROlll MANAGER.app'));
+  const launcherFallback = launcherBinary.toString('utf8');
+  check('DMG launch button fallback uses LF line endings', !launcherFallback.includes('\r\n'));
+  check('DMG launch button fallback is a bash script', launcherFallback.startsWith('#!/bin/bash'));
+  check('DMG launch button fallback runs the bundled Terminal flow', launcherFallback.includes('unblock.command'));
+}
+
+// The Terminal half of the launch button: readable on purpose, so assert the
+// steps the installer promises are actually in the shipped script.
+const unblockPath = path.join(launcherContents, 'Resources', 'unblock.command');
+const unblock = fs.existsSync(unblockPath) ? fs.readFileSync(unblockPath, 'utf8') : '';
+const unblockBytes = fs.existsSync(unblockPath) ? fs.readFileSync(unblockPath) : null;
+check('DMG launch button ships its Terminal flow', Boolean(unblock), 'Contents/Resources/unblock.command');
+check('DMG launch button Terminal flow is a bash script', unblock.startsWith('#!/bin/bash'));
+// A CR would end up inside the interpreter line, and Terminal refuses to run a
+// script that is not executable.
+check('DMG launch button Terminal flow uses LF line endings', Boolean(unblock) && !unblock.includes('\r'));
+check(
+  'DMG launch button Terminal flow copies the app when it is not installed yet',
+  unblock.includes('/usr/bin/ditto "$SOURCE" "$APP"') && unblock.includes('KYROlll MANAGER.app')
+);
+check(
+  'DMG launch button Terminal flow clears the app quarantine flag',
+  unblock.includes('xattr -dr com.apple.quarantine /Applications/KYROlll*') &&
+    unblock.includes('/usr/bin/xattr -dr com.apple.quarantine "$APP"')
+);
+check('DMG launch button Terminal flow opens the app', unblock.includes('/usr/bin/open "$APP"'));
+// Running the app is the whole point, so a failed copy must not leave the user
+// stuck with a window that never opens anything.
+check(
+  'DMG launch button Terminal flow guides an install failure instead of failing silently',
+  unblock.includes('not in /Applications yet') && unblock.includes('/usr/bin/open /Applications')
+);
+if (process.platform !== 'win32' && unblockBytes) {
+  const mode = fs.statSync(unblockPath).mode;
+  check('DMG launch button Terminal flow is executable', (mode & 0o111) !== 0, `mode ${(mode & 0o777).toString(8)}`);
 }
 // Windows has no Unix permissions in the working tree, so assert the mode the
 // generator writes instead of the checked-out one.
 const launcherGenerator = fs.existsSync(launcherScriptPath) ? fs.readFileSync(launcherScriptPath, 'utf8') : '';
 check('DMG launch button generator marks the executable as runnable', /0o755/.test(launcherGenerator));
+check(
+  'DMG launch button generator writes the Terminal flow as 0755',
+  /UNBLOCK_NAME\),\s*UNBLOCK,\s*0o755/.test(launcherGenerator)
+);
 // The launcher is compiled universal and ad-hoc signed on the build host.
 check(
   'DMG launch button generator compiles a universal binary',

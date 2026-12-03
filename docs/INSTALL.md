@@ -6,20 +6,22 @@ Gatekeeper's quarantine flag, not a damaged build.
 
 ## Fastest route: the launch button inside the installer
 
-1. Open the DMG and drag **KYROlll MANAGER.app** onto the **Applications**
-   folder.
-2. Click **Open KYROlll MANAGER.app** — the black tile the small arrow in the
-   installer window points at. It clears the quarantine flag from the installed
-   app and opens it.
+1. Click **Open KYROlll MANAGER.app** — the black tile the small arrow in the
+   installer window points at. You do not need to drag the app anywhere first.
+2. A Terminal window opens and shows each step: it installs KYROlll MANAGER
+   into `/Applications` if it is not there yet, clears the quarantine flag, and
+   launches the app immediately. Close the Terminal window when it says
+   **Done**.
 
 The launch button is a small, signed universal app, so Finder can start it on
 both Apple Silicon and Intel Macs. The build is still not notarized, so if
-macOS blocks the first click, approve it once (right-click → **Open**, or
-System Settings → **Privacy & Security** → **Open Anyway**), then click it
-again.
+macOS blocks the first click of the launch button, approve it once (right-click
+→ **Open**, or System Settings → **Privacy & Security** → **Open Anyway**),
+then click it again.
 
-It only runs `xattr` on the installed app and then opens it — nothing else on
-the system changes, and Gatekeeper stays enabled.
+The Terminal window runs one short script, bundled inside the launch button at
+`Contents/Resources/unblock.command`: `xattr` on the installed app, then `open`.
+Nothing else on the system changes, and Gatekeeper stays enabled.
 
 ## Or the one-line Terminal command
 
@@ -45,5 +47,6 @@ xattr -dr com.apple.quarantine ~/Downloads/KYROlll-MANAGER-*.dmg && open ~/Downl
 - The launch button and the commands remove only the `com.apple.quarantine`
   attribute from the installed app or the downloaded file; they do not disable
   Gatekeeper for the whole system.
-- If the launch button reports that KYROlll MANAGER is not in Applications, drag
-  the app onto the Applications folder first and click it again.
+- The launch button installs the app itself. If the copy is blocked, it says so
+  in the Terminal window and opens the Applications folder: drag
+  **KYROlll MANAGER.app** there and click the launch button again.
