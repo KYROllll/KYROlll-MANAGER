@@ -103,8 +103,20 @@ check('DMG command sheet exists', fs.existsSync(commandSheetPath), `build/${comm
 const commandSheetBytes = fs.existsSync(commandSheetPath) ? fs.readFileSync(commandSheetPath) : null;
 const commandSheet = commandSheetBytes ? commandSheetBytes.toString('utf8') : '';
 check('DMG command sheet uses LF line endings', Boolean(commandSheet) && !commandSheet.includes('\r'));
-check('DMG command sheet contains the xattr command', /xattr -dr com\.apple\.quarantine/.test(commandSheet));
-check('DMG command sheet contains the open command', /open\s+"?\/?Applications\/KYROlll/i.test(commandSheet));
+// The sheet must carry the exact one-liner, quoted the same way users copy it.
+const exactCommand =
+  'xattr -dr com.apple.quarantine "/Applications/KYROlll"* && open -a "/Applications/KYROlll MANAGER.app"';
+check('DMG command sheet contains the exact Terminal command', commandSheet.includes(exactCommand));
+check('DMG command sheet quotes the KYROlll bundle glob', /"\/Applications\/KYROlll"\*/.test(commandSheet));
+check('DMG command sheet opens the app with -a', /open -a "\/Applications\/KYROlll MANAGER\.app"/.test(commandSheet));
+// The sheet is the only instruction card, so it must say what to do with it.
+check(
+  'DMG command sheet tells users to drag the app to Applications',
+  /drag KYROlll MANAGER/i.test(commandSheet) && /Applications folder/i.test(commandSheet)
+);
+check('DMG command sheet tells users to copy and paste the command', /copy the command/i.test(commandSheet) && /paste/i.test(commandSheet));
+check('DMG command sheet does not reference kyrolll.store', !/kyrolll\.store/.test(commandSheet));
+check('DMG command sheet does not reference INSTALL.md', !/INSTALL\.md/.test(commandSheet));
 
 console.log('DMG design');
 const dmgWindow = build.dmg?.window || {};

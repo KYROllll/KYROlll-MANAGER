@@ -142,9 +142,9 @@ function html(scale) {
     border-right: ${px(3)} solid #ffffff;
     transform: rotate(45deg);
   }
-  /* Short caption lines left of the command sheet: what it does, its file
-     name, and the unblock case. Kept clear of the app label above and of the
-     arrow. */
+  /* Short caption lines left of the command sheet: what to drag, the sheet's
+     file name, that it holds the Terminal command, and the unblock case. Kept
+     clear of the app label above and of the arrow. */
   .caption {
     position: absolute; top: ${px(CAPTION_TOP)};
     right: ${px(WIDTH - CAPTION_RIGHT)}; width: ${px(CAPTION_WIDTH)};
@@ -202,6 +202,7 @@ function html(scale) {
       <span class="line">Drag KYROlll MANAGER to Applications.</span>
       <span class="line file">${escapeHtml(LAUNCHER)}</span>
       <span class="line">Open it; copy/run its Terminal command.</span>
+      <span class="line">Unblocks and launches the app.</span>
     </div>
     <div class="pointer"></div>
     <div class="pointer-head"></div>
