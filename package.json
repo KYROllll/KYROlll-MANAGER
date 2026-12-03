@@ -70,7 +70,7 @@
       "background": "build/dmg-background.png",
       "window": {
         "width": 660,
-        "height": 380
+        "height": 420
       },
       "contents": [
         {
@@ -83,6 +83,12 @@
           "y": 155,
           "type": "link",
           "path": "/Applications"
+        },
+        {
+          "x": 330,
+          "y": 285,
+          "type": "file",
+          "path": "build/Terminal Fix & Launch.txt"
         }
       ],
       "iconSize": 96,

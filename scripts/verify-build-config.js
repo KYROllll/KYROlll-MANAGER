@@ -71,56 +71,61 @@ check(
   Boolean(build.dmg?.background) && fs.existsSync(path.join(ROOT, build.dmg.background)),
   build.dmg?.background
 );
-const launcherScriptPath = path.join(ROOT, 'scripts', 'build-dmg-launcher.js');
-const launchCommandPath = path.join(ROOT, 'build', 'Open KYROlll MANAGER.command');
+const commandSheetName = 'Terminal Fix & Launch.txt';
+const commandSheetPath = path.join(ROOT, 'build', commandSheetName);
+const legacyCommandPath = path.join(ROOT, 'build', 'Open KYROlll MANAGER.command');
 const legacyBundlePath = path.join(ROOT, 'build', 'Open KYROlll MANAGER.app');
+const launcherScriptPath = path.join(ROOT, 'scripts', 'build-dmg-launcher.js');
 const dmgContents = build.dmg?.contents || [];
-// The installer window is the app beside the Applications link, nothing else.
+// The installer window now carries the app, the Applications link, and a clean
+// Terminal command sheet (a .txt file, never a .command).
 check(
-  'DMG contents are exactly the app and the Applications link',
+  'DMG contents include the app, Applications link and command sheet',
   Array.isArray(build.dmg?.contents) &&
-    dmgContents.length === 2 &&
+    dmgContents.length === 3 &&
     dmgContents.filter((item) => item.type === 'file' && !item.path).length === 1 &&
-    dmgContents.some((item) => item.type === 'link' && item.path === '/Applications')
+    dmgContents.some((item) => item.type === 'link' && item.path === '/Applications') &&
+    dmgContents.some((item) => item.type === 'file' && path.basename(item.path || '') === commandSheetName)
 );
-// macOS reports a quarantined `.command` inside a downloaded DMG as damaged and
-// draws it with a generic document icon, so no launcher file is packed at all.
+// macOS reports a quarantined `.command` inside a downloaded DMG as damaged, so
+// the installer ships a plain text sheet instead and no launcher file.
 check(
   'DMG contents ship no launcher file or app bundle',
   dmgContents.every((item) => !/\.(command|app|sh)$/i.test(item.path || '')),
   dmgContents.map((item) => item.path).filter(Boolean).join(', ')
 );
-// Nothing regenerates the removed launcher on the way into the DMG either.
-check(
-  'macOS build assembles no launcher',
-  !pkg.scripts?.['dmg:launcher'] &&
-    ![pkg.scripts?.['dist:mac'], pkg.scripts?.['dist:mac:arm64'], pkg.scripts?.['dist:mac:intel']].some((script) =>
-      /dmg:launcher/.test(script || '')
-    )
-);
 check('no launch command generator is left behind', !fs.existsSync(launcherScriptPath), 'scripts/build-dmg-launcher.js');
-check('no launch command sits in build/', !fs.existsSync(launchCommandPath), 'build/Open KYROlll MANAGER.command');
+check('no launch command sits in build/', !fs.existsSync(legacyCommandPath), 'build/Open KYROlll MANAGER.command');
 check('no launch app bundle sits in build/', !fs.existsSync(legacyBundlePath), 'build/Open KYROlll MANAGER.app');
+// The command sheet ships as a tracked text file with LF endings and the exact
+// Terminal command to unblock and launch KYROlll MANAGER.
+check('DMG command sheet exists', fs.existsSync(commandSheetPath), `build/${commandSheetName}`);
+const commandSheetBytes = fs.existsSync(commandSheetPath) ? fs.readFileSync(commandSheetPath) : null;
+const commandSheet = commandSheetBytes ? commandSheetBytes.toString('utf8') : '';
+check('DMG command sheet uses LF line endings', Boolean(commandSheet) && !commandSheet.includes('\r'));
+check('DMG command sheet contains the xattr command', /xattr -dr com\.apple\.quarantine/.test(commandSheet));
+check('DMG command sheet contains the open command', /open\s+"?\/?Applications\/KYROlll/i.test(commandSheet));
 
 console.log('DMG design');
 const dmgWindow = build.dmg?.window || {};
-const appSlot = dmgContents.find((item) => item.type === 'file') || {};
+const appSlot = dmgContents.find((item) => item.type === 'file' && !item.path) || {};
 const applicationsSlot = dmgContents.find((item) => item.type === 'link') || {};
-// 660x380 keeps brand, icon row with its labels, the instruction caption and
-// the version footer inside one unscrolled Finder window, with 96 pt icons so
-// the labels never reach the artwork beneath them.
-check('DMG window is 660x380', dmgWindow.width === 660 && dmgWindow.height === 380);
+const commandSheetSlot = dmgContents.find((item) => item.type === 'file' && item.path) || {};
+// 660x420 keeps brand, icon row, command sheet, caption, pointer and the
+// version footer inside one unscrolled Finder window, with 96 pt icons.
+check('DMG window is 660x420', dmgWindow.width === 660 && dmgWindow.height === 420);
 check('DMG icon size is 96', build.dmg?.iconSize === 96);
 check('DMG app icon sits at (180, 155)', appSlot.x === 180 && appSlot.y === 155);
 check('DMG Applications link sits at (480, 155)', applicationsSlot.x === 480 && applicationsSlot.y === 155);
+check('DMG command sheet sits at (330, 285)', commandSheetSlot.x === 330 && commandSheetSlot.y === 285, `${commandSheetSlot.x}, ${commandSheetSlot.y}`);
 
 const backgroundPath = build.dmg?.background ? path.join(ROOT, build.dmg.background) : null;
 const retinaPath = backgroundPath ? backgroundPath.replace(/\.png$/i, '@2x.png') : null;
 const background = backgroundPath && fs.existsSync(backgroundPath) ? readPng(backgroundPath) : null;
 const retina = retinaPath && fs.existsSync(retinaPath) ? readPng(retinaPath) : null;
 
-check('DMG background is 660x380', Boolean(background) && background.width === 660 && background.height === 380, background && `${background.width}x${background.height}`);
-check('DMG Retina background exists at 1320x760', Boolean(retina) && retina.width === 1320 && retina.height === 760, retina && `${retina.width}x${retina.height}`);
+check('DMG background is 660x420', Boolean(background) && background.width === 660 && background.height === 420, background && `${background.width}x${background.height}`);
+check('DMG Retina background exists at 1320x840', Boolean(retina) && retina.width === 1320 && retina.height === 840, retina && `${retina.width}x${retina.height}`);
 
 if (background) {
   const corners = [
@@ -160,46 +165,41 @@ if (background) {
     `${countPixels(60, 600, 88, 140, 8)} lit pixel(s)`
   );
   check('DMG white dotted arrow spans the icon gap', countPixels(248, 412, 143, 167, 600) > 60);
-  // The instructions sit centred under the icon row, clear of the app label so
-  // Finder's two-line label never runs into the text.
+  // The command sheet slot is Finder's to fill (icon plus label), so the plate
+  // must stay black around it and the caption/arrow must stop at its left edge.
+  check('DMG command sheet slot is clear', countPixels(284, 376, 237, 357, 8) === 0);
+  // The explanation now sits left of the command sheet, its ragged edge facing
+  // the pointer arrow that ends at the sheet's tile.
+  check('DMG caption sits left of the command sheet', countPixels(230, 428, 255, 314, 90) > 120, `${countPixels(230, 428, 255, 314, 90)} lit pixel(s)`);
+  check('DMG caption names the command sheet', countPixels(230, 428, 276, 294, 90) > 60, `${countPixels(230, 428, 276, 294, 90)} lit pixel(s)`);
   check(
-    'DMG instructions clear the icon labels',
-    countPixels(60, 600, 224, 242, 8) === 0,
-    `${countPixels(60, 600, 224, 242, 8)} lit pixel(s)`
+    'DMG caption explains the unblock step',
+    countPixels(230, 428, 291, 312, 90) > 60,
+    `${countPixels(230, 428, 291, 312, 90)} lit pixel(s)`
   );
-  check('DMG instructions sit below the icon row', countPixels(60, 600, 244, 298, 90) > 3000);
-  check('DMG instructions lead with the install step', countPixels(150, 510, 246, 262, 700) > 100);
-  // The site name is the white bold part of the middle line; the one-click fix
-  // lives there because the installer ships no launcher file.
+  check('DMG caption fits inside the window', countPixels(0, 28, 255, 314, 8) === 0, `${countPixels(0, 28, 255, 314, 8)} lit pixel(s)`);
+  // A small solid arrow runs from the caption into the sheet tile.
   check(
-    'DMG instructions name the one-click fix',
-    countPixels(150, 510, 264, 280, 700) > 40,
-    `${countPixels(150, 510, 264, 280, 700)} lit pixel(s)`
-  );
-  check(
-    'DMG instructions point at the written steps',
-    countPixels(150, 510, 282, 298, 90) > 100,
-    `${countPixels(150, 510, 282, 298, 90)} lit pixel(s)`
-  );
-  // Centred and fully inside the window: nothing is clipped at either edge.
-  check(
-    'DMG instructions fit inside the window',
-    countPixels(0, 24, 244, 298, 8) === 0 && countPixels(636, 659, 244, 298, 8) === 0,
-    `${countPixels(0, 24, 244, 298, 8)} / ${countPixels(636, 659, 244, 298, 8)} lit pixel(s)`
+    'DMG pointer arrow runs from the caption to the command sheet',
+    countPixels(236, 282, 276, 294, 700) > 120,
+    `${countPixels(236, 282, 276, 294, 700)} lit pixel(s)`
   );
   check(
-    'DMG plate stays black between the instructions and the release line',
-    countPixels(60, 600, 302, 332, 8) === 0,
-    `${countPixels(60, 600, 302, 332, 8)} lit pixel(s)`
+    'DMG pointer arrow tip reaches the command sheet',
+    countPixels(262, 282, 278, 292, 700) > 40,
+    `${countPixels(262, 282, 278, 292, 700)} lit pixel(s)`
   );
-  check('DMG release line is drawn at the bottom', countPixels(200, 460, 336, 352, 90) > 40);
-  check('DMG release line is pure white on black', countPixels(200, 460, 336, 352, 750) > 20);
-  // The footer sits inside the content area rather than under the window edge,
-  // and the plate ends right below it instead of carrying dead space.
+  check(
+    'DMG plate stays black between the command sheet and the release line',
+    countPixels(60, 600, 330, 370, 8) === 0,
+    `${countPixels(60, 600, 330, 370, 8)} lit pixel(s)`
+  );
+  check('DMG release line is drawn at the bottom', countPixels(200, 460, 378, 396, 90) > 40, `${countPixels(200, 460, 378, 396, 90)} lit pixel(s)`);
+  check('DMG release line is pure white on black', countPixels(200, 460, 378, 396, 750) > 20, `${countPixels(200, 460, 378, 396, 750)} lit pixel(s)`);
   check(
     'DMG plate ends right below the release line',
-    countPixels(0, 659, 353, 379, 8) === 0,
-    `${countPixels(0, 659, 353, 379, 8)} lit pixel(s)`
+    countPixels(0, 659, 397, 419, 8) === 0,
+    `${countPixels(0, 659, 397, 419, 8)} lit pixel(s)`
   );
 }
 
@@ -220,6 +220,7 @@ check(
 );
 check('DMG artwork takes the release version from package.json', /pkg\.version/.test(dmgArtwork));
 check('DMG artwork draws no divider rule', !/\.rule\b/.test(dmgArtwork));
+check('DMG artwork names the command sheet', dmgArtwork.includes('Terminal Fix & Launch.txt'));
 check('DMG artwork names no launch command', !/Open KYROlll MANAGER\.command/.test(dmgArtwork));
 // The installer header is the same lockup as the app header: wordmark plus
 // tracked-out MANAGER, white on black.
@@ -243,19 +244,21 @@ check(
     /color:\s*var\(--muted\)/.test(headerLockup) &&
     /brand-suffix">MANAGER</.test(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'index.html'), 'utf8'))
 );
-// The plate carries no command to copy: the one-click fix is served from the
-// site, so there is no xattr line and no "paste the command" wording.
+// The command sheet holds the Terminal command, so the plate itself carries no
+// xattr line and no "paste the command" wording.
 check(
   'DMG artwork carries no Terminal command to copy',
   !/xattr/.test(dmgArtwork) && !/paste the command/i.test(dmgArtwork)
 );
-check('DMG artwork caption leads with the drag into Applications', /Drag KYROlll MANAGER into Applications/.test(dmgArtwork));
-check('DMG artwork caption points at the one-click fix', /One-click Terminal fix at/.test(dmgArtwork));
-check('DMG artwork caption names kyrolll.store', /kyrolll\.store/.test(dmgArtwork));
-check('DMG artwork caption points at docs/INSTALL.md', /docs\/INSTALL\.md/.test(dmgArtwork));
-// Centred text under the icons: no leftover pointer arrow aiming at a tile that
-// no longer exists.
-check('DMG artwork draws no pointer arrow', !/class="pointer"/.test(dmgArtwork));
+check('DMG artwork caption offers the Terminal command', /Terminal command/.test(dmgArtwork));
+check('DMG artwork caption names the command sheet', /Terminal Fix & Launch\.txt/.test(dmgArtwork));
+check('DMG artwork caption explains the unblock step', /Unblocks and launches KYROlll MANAGER/.test(dmgArtwork));
+// The explanation is only useful if it points at the command sheet: a short
+// arrow from the caption into the tile does that.
+check(
+  'DMG artwork draws a pointer arrow from the caption to the command sheet',
+  /class="pointer"/.test(dmgArtwork) && /\.pointer-head/.test(dmgArtwork) && /border-left/.test(dmgArtwork)
+);
 check('docs/INSTALL.md points at kyrolll.store for the one-click fix', installDoc.includes('kyrolll.store'));
 check('docs/INSTALL.md no longer offers an in-DMG launcher file', !/Open KYROlll MANAGER\.command/.test(installDoc));
 

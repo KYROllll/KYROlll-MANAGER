@@ -46,16 +46,24 @@ const WORDMARK_PNG = path.join(ROOT, 'src', 'assets', 'kyrolll-wordmark.png');
 const OUT = path.join(ROOT, 'build', 'dmg-background.png');
 
 const WIDTH = 660;
-const HEIGHT = 380;
+const HEIGHT = 420;
 const LEFT_X = 180;
 const RIGHT_X = 480;
 const ICON_Y = 155;
 const ICON_SIZE = 96;
 const LOGO_Y = 40;
-// The instructions sit centred under the icon row, clear of the app label.
-const CAPTION_TOP = 244;
-const CAPTION_WIDTH = 620;
-const VERSION_Y = 336;
+const LAUNCH_X = 330;
+const LAUNCH_Y = 285;
+const LAUNCH_SIZE = 96;
+// The explanation sits left of the command sheet, right-aligned so its ragged
+// edge faces the arrow, and the arrow points straight into the sheet tile.
+const CAPTION_TOP = 259;
+const CAPTION_RIGHT = 232;
+const CAPTION_WIDTH = 190;
+const ARROW_START = 238;
+const ARROW_END = 267;
+const ARROW_HEAD = 280;
+const VERSION_Y = 382;
 
 // Keep the artwork in step with the build: the DMG names the release it ships.
 const pkg = require(path.join(ROOT, 'package.json'));
@@ -64,6 +72,9 @@ const VERSION = pkg.version;
 // Where the one-click Terminal fix and the written steps live.
 const SITE = 'kyrolll.store';
 const DOC_PATH = 'docs/INSTALL.md';
+
+// The command sheet that ships inside the DMG (see build.dmg.contents).
+const LAUNCHER = 'Terminal Fix & Launch.txt';
 
 /** Load the wordmark as a data URI; prefer the vector asset for crisp type. */
 function wordmarkSource() {
@@ -130,19 +141,34 @@ function html(scale) {
     border-right: ${px(3)} solid #ffffff;
     transform: rotate(45deg);
   }
-  /* Centred instructions under the icon row: install by drag, then where the
-     one-click Terminal fix and the full steps live. */
+  /* Short caption lines left of the command sheet: what it does, its file
+     name, and the unblock case. Kept clear of the app label above and of the
+     arrow. */
   .caption {
-    position: absolute; top: ${px(CAPTION_TOP)}; left: 50%;
-    width: ${px(CAPTION_WIDTH)}; transform: translateX(-50%);
-    text-align: center;
-    font-size: ${px(11)}; line-height: ${px(18)};
+    position: absolute; top: ${px(CAPTION_TOP)};
+    right: ${px(WIDTH - CAPTION_RIGHT)}; width: ${px(CAPTION_WIDTH)};
+    text-align: right;
+    font-size: ${px(11)}; line-height: ${px(17)};
     letter-spacing: ${px(0.1)};
     color: #b8b8b8; white-space: nowrap;
   }
+  .caption .file { color: #ffffff; font-weight: 600; }
   .caption .line { display: block; }
-  .caption .install { font-size: ${px(12)}; color: #ffffff; font-weight: 600; }
-  .caption .site { color: #ffffff; font-weight: 600; }
+  /* Small solid arrow from the caption into the command sheet: shaft plus a
+     triangular head, vertically centred on the sheet tile. */
+  .pointer {
+    position: absolute; top: ${px(LAUNCH_Y - 2)};
+    left: ${px(ARROW_START)}; width: ${px(ARROW_END - ARROW_START)};
+    height: ${px(4)}; background: #ffffff; border-radius: ${px(2)};
+  }
+  .pointer-head {
+    position: absolute; top: ${px(LAUNCH_Y - 8)};
+    left: ${px(ARROW_END)};
+    width: 0; height: 0;
+    border-top: ${px(8)} solid transparent;
+    border-bottom: ${px(8)} solid transparent;
+    border-left: ${px(ARROW_HEAD - ARROW_END)} solid #ffffff;
+  }
   .version {
     position: absolute; left: 50%; top: ${px(VERSION_Y)};
     display: flex; align-items: center; gap: ${px(8)};
@@ -172,10 +198,12 @@ function html(scale) {
     <div class="arrow"></div>
     <div class="arrow-head"></div>
     <div class="caption">
-      <span class="line install">Drag KYROlll MANAGER into Applications.</span>
-      <span class="line">First launch blocked? One-click Terminal fix at <span class="site">${escapeHtml(SITE)}</span></span>
-      <span class="line">Full steps: ${escapeHtml(DOC_PATH)}</span>
+      <span class="line">Open it for the Terminal command.</span>
+      <span class="line file">${escapeHtml(LAUNCHER)}</span>
+      <span class="line">Unblocks and launches KYROlll MANAGER.</span>
     </div>
+    <div class="pointer"></div>
+    <div class="pointer-head"></div>
     <div class="version">
       <img src="${wordmark}" alt="KYROlll" />
       <span class="manager">MANAGER</span>
@@ -223,7 +251,7 @@ async function main() {
   fs.writeFileSync(OUT, standard.toPNG());
   const size = standard.getSize();
   console.log(`wrote build/dmg-background.png (${size.width}x${size.height})`);
-  console.log(`version v${VERSION} · first-launch fix at ${SITE} (${DOC_PATH})`);
+  console.log(`version v${VERSION} · command sheet ${LAUNCHER}`);
 
   app.quit();
 }
