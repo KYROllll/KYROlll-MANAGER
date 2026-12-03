@@ -174,8 +174,8 @@ if (background) {
   check('DMG caption names the command sheet', countPixels(230, 428, 276, 294, 90) > 60, `${countPixels(230, 428, 276, 294, 90)} lit pixel(s)`);
   check(
     'DMG caption explains the unblock step',
-    countPixels(230, 428, 291, 312, 90) > 60,
-    `${countPixels(230, 428, 291, 312, 90)} lit pixel(s)`
+    countPixels(40, 235, 291, 312, 90) > 60,
+    `${countPixels(40, 235, 291, 312, 90)} lit pixel(s)`
   );
   check('DMG caption fits inside the window', countPixels(0, 28, 255, 314, 8) === 0, `${countPixels(0, 28, 255, 314, 8)} lit pixel(s)`);
   // A small solid arrow runs from the caption into the sheet tile.
@@ -253,6 +253,10 @@ check(
 check('DMG artwork caption offers the Terminal command', /Terminal command/.test(dmgArtwork));
 check('DMG artwork caption names the command sheet', /Terminal Fix & Launch\.txt/.test(dmgArtwork));
 check('DMG artwork caption explains the unblock step', /Unblocks and launches KYROlll MANAGER/.test(dmgArtwork));
+check('DMG artwork caption drags the app to Applications', /Drag/.test(dmgArtwork) && /Applications/.test(dmgArtwork));
+check('DMG artwork caption tells users to copy/run the command', /copy\/run/.test(dmgArtwork));
+check('DMG artwork caption does not reference kyrolll.store', !/kyrolll\.store/.test(dmgArtwork));
+check('DMG artwork caption does not reference INSTALL.md', !/INSTALL\.md/.test(dmgArtwork));
 // The explanation is only useful if it points at the command sheet: a short
 // arrow from the caption into the tile does that.
 check(

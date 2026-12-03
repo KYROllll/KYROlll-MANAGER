@@ -3,11 +3,11 @@
 /**
  * Render the KYROlll MANAGER DMG background.
  *
- * The installer window is 660x380 pt with 96 pt icons: the app sits at
- * (180, 155) and the /Applications link at (480, 155). No launcher file ships
- * in the DMG: a quarantined `.command` is what Gatekeeper reports as damaged,
- * so the window carries two items and sends the first-launch fix to
- * kyrolll.store / docs/INSTALL.md.
+ * The installer window is 660x420 pt with 96 pt icons: the app sits at
+ * (180, 155) and the /Applications link at (480, 155), with the in-DMG
+ * Terminal command sheet (Terminal Fix & Launch.txt) at (330, 285). No
+ * launcher file ships in the DMG: a quarantined `.command` is what Gatekeeper
+ * reports as damaged, so the first-launch fix lives inside the DMG itself.
  *
  * This draws:
  *
@@ -16,9 +16,10 @@
  *     wordmark (src/assets/kyrolll-wordmark.svg) plus the tracked-out MANAGER
  *     set in the app's mono face, matching the app header one-to-one,
  *   - a crisp white dotted arrow between the two icon slots,
- *   - three short centred caption lines under the icons: drag the app into
- *     Applications, where the one-click Terminal fix lives (kyrolll.store),
- *     and where the full steps are written down (docs/INSTALL.md),
+ *   - three short caption lines left of the command sheet: drag the app into
+ *     Applications, open the in-DMG Terminal command sheet (pointed to by the
+ *     arrow), and copy/run its Terminal command to clear the Gatekeeper block
+ *     and launch KYROlll MANAGER,
  *   - the release line at the bottom: the KYROlll wordmark plus the current
  *     version only. The internal update generation is deliberately left out of
  *     the installer art.
@@ -69,12 +70,12 @@ const VERSION_Y = 382;
 const pkg = require(path.join(ROOT, 'package.json'));
 const VERSION = pkg.version;
 
-// Where the one-click Terminal fix and the written steps live.
-const SITE = 'kyrolll.store';
-const DOC_PATH = 'docs/INSTALL.md';
-
 // The command sheet that ships inside the DMG (see build.dmg.contents).
 const LAUNCHER = 'Terminal Fix & Launch.txt';
+
+// In-DMG instruction copy: drag the app to Applications, open the sheet, and
+// copy/run its Terminal command to clear the Gatekeeper block and launch.
+// Unblocks and launches KYROlll MANAGER.
 
 /** Load the wordmark as a data URI; prefer the vector asset for crisp type. */
 function wordmarkSource() {
@@ -198,9 +199,9 @@ function html(scale) {
     <div class="arrow"></div>
     <div class="arrow-head"></div>
     <div class="caption">
-      <span class="line">Open it for the Terminal command.</span>
+      <span class="line">Drag KYROlll MANAGER to Applications.</span>
       <span class="line file">${escapeHtml(LAUNCHER)}</span>
-      <span class="line">Unblocks and launches KYROlll MANAGER.</span>
+      <span class="line">Open it; copy/run its Terminal command.</span>
     </div>
     <div class="pointer"></div>
     <div class="pointer-head"></div>
