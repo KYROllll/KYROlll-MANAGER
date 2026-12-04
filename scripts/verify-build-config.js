@@ -387,6 +387,13 @@ check(
     /github\.run_attempt < 3/.test(releaseWorkflow) &&
     /actions: write/.test(releaseWorkflow)
 );
+// A cancelled dependency skips every job that needs it, so the retry has to opt
+// back in with `always()` or it never fires on the starved-runner case.
+check(
+  'release workflow retry outlives a cancelled build job',
+  /if:\s*>?-\s*\n?\s*always\(\)\s*&&\s*github\.run_attempt < 3/.test(releaseWorkflow),
+  'expected always() && github.run_attempt < 3'
+);
 // Every push advances the update number, so the installed app sees a newer
 // build without a version bump.
 check(
@@ -500,6 +507,13 @@ check(
 check(
   'release workflow refuses to republish an older number',
   /origin\/main:package\.json/.test(releaseWorkflow)
+);
+// Two runs can plan the same number when one starts late, so a run whose
+// number main already carries (with its tag live) must stop before uploading:
+// clobbering those assets leaves the catalogs describing the other build.
+check(
+  'release workflow refuses to republish a number that is already live',
+  /Refusing to republish update \$UPDATE_NUMBER/.test(releaseWorkflow)
 );
 check(
   'catalog sync writes both catalogs',

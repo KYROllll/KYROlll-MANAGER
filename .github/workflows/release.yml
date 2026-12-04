@@ -250,6 +250,14 @@ jobs:
             echo "Refusing to publish update $UPDATE_NUMBER: main has $main_number, so a version would be skipped." >&2
             exit 1
           fi
+          # A number only reaches main through a run that already published it,
+          # so main carrying this number plus an existing tag means another run
+          # won the race. Uploading now would clobber its assets and leave both
+          # catalogs describing bytes that are no longer on the release.
+          if [ "$main_number" -eq "$UPDATE_NUMBER" ] && gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Refusing to republish update $UPDATE_NUMBER: $TAG is already published." >&2
+            exit 1
+          fi
 
       - name: Download the macOS DMGs
         uses: actions/download-artifact@v4
@@ -386,8 +394,11 @@ jobs:
   retry:
     name: Retry a build that never started
     needs: [plan, macos, windows]
+    # `always()` is what makes this job run at all: without it GitHub skips any
+    # job whose dependency was cancelled, which is exactly the starved-runner
+    # case this retry exists for.
     if: >-
-      github.run_attempt < 3 &&
+      always() && github.run_attempt < 3 &&
       (needs.macos.result == 'failure' || needs.macos.result == 'cancelled' ||
        needs.windows.result == 'failure' || needs.windows.result == 'cancelled')
     runs-on: ubuntu-latest
