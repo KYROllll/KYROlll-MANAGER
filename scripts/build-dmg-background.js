@@ -9,6 +9,12 @@
  * launcher file ships in the DMG: a quarantined `.command` is what Gatekeeper
  * reports as damaged, so the first-launch fix lives inside the DMG itself.
  *
+ * The plate IS the window bounds. electron-builder takes the DMG window size
+ * from the background image, so this 660x420 canvas is the locked window: the
+ * same pixels are the artwork and the frame, which is why every non-content
+ * area below has to stay pure #000000 — a white band in the artwork is a white
+ * band in the mounted window.
+ *
  * This draws:
  *
  *   - a pure black plate (#000000, no gradient, no divider rule),

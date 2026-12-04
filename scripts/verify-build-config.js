@@ -109,12 +109,39 @@ const exactCommand =
 check('DMG command sheet contains the exact Terminal command', commandSheet.includes(exactCommand));
 check('DMG command sheet quotes the KYROlll bundle glob', /"\/Applications\/KYROlll"\*/.test(commandSheet));
 check('DMG command sheet opens the app with -a', /open -a "\/Applications\/KYROlll MANAGER\.app"/.test(commandSheet));
-// The sheet is the only instruction card, so it must say what to do with it.
+// The sheet is a command card, not a manual: the command sits alone on its own
+// line so selecting that one line copies it byte-for-byte, and arrow cues frame
+// it instead of paragraphs.
+const sheetLines = commandSheet.split('\n').map((line) => line.trimEnd());
+const commandLines = sheetLines.filter((line) => line.includes('xattr -dr com.apple.quarantine'));
 check(
-  'DMG command sheet tells users to drag the app to Applications',
-  /drag KYROlll MANAGER/i.test(commandSheet) && /Applications folder/i.test(commandSheet)
+  'DMG command sheet keeps the command on one line of its own',
+  commandLines.length === 1 && commandLines[0] === exactCommand,
+  commandLines.join(' | ')
 );
-check('DMG command sheet tells users to copy and paste the command', /copy the command/i.test(commandSheet) && /paste/i.test(commandSheet));
+check(
+  'DMG command sheet frames the command with arrow cues',
+  (commandSheet.match(/▼/g) || []).length >= 2,
+  `${(commandSheet.match(/▼/g) || []).length} arrow(s)`
+);
+check('DMG command sheet says to copy the command', /▼\s*COPY THE COMMAND/.test(commandSheet));
+check(
+  'DMG command sheet says to paste it in Terminal and press Return',
+  /▼\s*PASTE IT IN TERMINAL AND PRESS RETURN/.test(commandSheet)
+);
+check('DMG command sheet states the outcome', /Unblocks and launches KYROlll MANAGER\./.test(commandSheet));
+// The long explanation block and the numbered drag/paste steps are gone: the
+// window art already shows the drag, and the sheet only carries the command.
+check(
+  'DMG command sheet drops the long explanation block',
+  !/Gatekeeper's quarantine flag/i.test(commandSheet) && !/^\s*\d+\.\s+/m.test(commandSheet)
+);
+check(
+  'DMG command sheet is a short command-only card',
+  sheetLines.filter((line) => line.trim()).length <= 8 &&
+    sheetLines.filter((line) => line.trim() && !/^[─▼]/.test(line.trim())).length <= 3,
+  `${sheetLines.filter((line) => line.trim()).length} line(s)`
+);
 check('DMG command sheet does not reference kyrolll.store', !/kyrolll\.store/.test(commandSheet));
 check('DMG command sheet does not reference INSTALL.md', !/INSTALL\.md/.test(commandSheet));
 
@@ -126,6 +153,18 @@ const commandSheetSlot = dmgContents.find((item) => item.type === 'file' && item
 // 660x420 keeps brand, icon row, command sheet, caption, pointer and the
 // version footer inside one unscrolled Finder window, with 96 pt icons.
 check('DMG window is 660x420', dmgWindow.width === 660 && dmgWindow.height === 420);
+// The DMG window must not have a resize affordance drifting away from the
+// artwork. electron-builder accepts only fixed bounds here (`x`, `y`, `width`,
+// `height`); a `resizable` key is rejected by build-config validation and the
+// window size actually comes from the background image, so the lock is
+// expressed as bounds pinned to that plate and asserted against it below.
+const allowedWindowKeys = new Set(['x', 'y', 'width', 'height']);
+const windowKeys = Object.keys(dmgWindow);
+check(
+  'DMG window declares only fixed-bounds options',
+  windowKeys.length > 0 && windowKeys.every((key) => allowedWindowKeys.has(key)),
+  windowKeys.join(', ')
+);
 check('DMG icon size is 96', build.dmg?.iconSize === 96);
 check('DMG app icon sits at (180, 155)', appSlot.x === 180 && appSlot.y === 155);
 check('DMG Applications link sits at (480, 155)', applicationsSlot.x === 480 && applicationsSlot.y === 155);
@@ -138,6 +177,14 @@ const retina = retinaPath && fs.existsSync(retinaPath) ? readPng(retinaPath) : n
 
 check('DMG background is 660x420', Boolean(background) && background.width === 660 && background.height === 420, background && `${background.width}x${background.height}`);
 check('DMG Retina background exists at 1320x840', Boolean(retina) && retina.width === 1320 && retina.height === 840, retina && `${retina.width}x${retina.height}`);
+// electron-builder sizes the DMG window from the background image, so plate and
+// window have to be the same rectangle: a mismatch is clipped art or a white
+// band in the mounted window.
+check(
+  'DMG window bounds match the plate exactly',
+  Boolean(background) && dmgWindow.width === background.width && dmgWindow.height === background.height,
+  `${dmgWindow.width}x${dmgWindow.height} vs ${background ? `${background.width}x${background.height}` : 'no plate'}`
+);
 
 if (background) {
   const corners = [
@@ -160,6 +207,14 @@ if (background) {
     }
     return count;
   }
+
+  // A white band anywhere would show up as a bright stripe across the mounted
+  // window, so no scanline may be mostly lit: the plate is black edge to edge.
+  let bandRows = 0;
+  for (let y = 0; y < background.height; y += 1) {
+    if (countPixels(0, background.width - 1, y, y, 400) > background.width / 2) bandRows += 1;
+  }
+  check('DMG plate has no white bands across the window', bandRows === 0, `${bandRows} bright row(s)`);
 
   // The lockup is the authentic wordmark plus the tracked-out MANAGER, the same
   // mark the app draws in its own header.
@@ -231,6 +286,24 @@ check(
   !/updateNumber|UPDATE_NUMBER|padStart\(4|\.serial|\.generation\b/.test(dmgArtwork)
 );
 check('DMG artwork takes the release version from package.json', /pkg\.version/.test(dmgArtwork));
+// The plate is pure black by construction: the page, the plate and the offscreen
+// capture window all paint #000000, and no rule draws a white fill.
+check(
+  'DMG artwork paints the plate pure black',
+  /html, body\s*\{[\s\S]*?background:\s*#000000/i.test(dmgArtwork) &&
+    /\.plate\s*\{[\s\S]*?background:\s*#000000/i.test(dmgArtwork) &&
+    /backgroundColor:\s*'#000000'/.test(dmgArtwork)
+);
+check(
+  'DMG artwork paints no white page or plate fill',
+  !/(html, body|\.plate)\s*\{[^}]*background(-color)?:\s*(#fff\b|#ffffff\b|white\b)/i.test(dmgArtwork)
+);
+// The window bounds come from the plate, so the artwork has to declare the
+// locked 660x420 canvas that build.dmg.window repeats in package.json.
+check(
+  'DMG artwork renders the locked 660x420 canvas',
+  /const WIDTH = 660;/.test(dmgArtwork) && /const HEIGHT = 420;/.test(dmgArtwork)
+);
 check('DMG artwork draws no divider rule', !/\.rule\b/.test(dmgArtwork));
 check('DMG artwork names the command sheet', dmgArtwork.includes('Terminal Fix & Launch.txt'));
 check('DMG artwork names no launch command', !/Open KYROlll MANAGER\.command/.test(dmgArtwork));

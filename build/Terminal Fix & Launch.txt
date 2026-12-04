@@ -1,14 +1,10 @@
-KYROlll MANAGER — Terminal fix & launch
+KYROlll MANAGER  ·  TERMINAL FIX
+────────────────────────────────────────────────────────────
 
-macOS may block the first launch with "damaged" or "could not verify".
-This is Gatekeeper's quarantine flag, not a damaged build.
-
-1. Drag KYROlll MANAGER into the Applications folder.
-2. Open Terminal (Applications > Utilities > Terminal).
-3. Copy the command below, paste it into Terminal and press Return.
+▼  COPY THE COMMAND BELOW  ▼
 
 xattr -dr com.apple.quarantine "/Applications/KYROlll"* && open -a "/Applications/KYROlll MANAGER.app"
 
-This unblocks and launches KYROlll MANAGER. Only the quarantine attribute is
-removed from the installed app: Gatekeeper stays enabled and nothing else on
-the system changes.
+▼  PASTE IT IN TERMINAL AND PRESS RETURN  ▼
+
+Unblocks and launches KYROlll MANAGER.
