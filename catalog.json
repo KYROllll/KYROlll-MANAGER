@@ -58,11 +58,11 @@
         }
       },
       "releaseNotes": [
-        "Ships the real KYROlll SOUL plug-in: the full DSP chain and the rusted faceplate, compiled as a genuine Audio Unit and VST3",
+        "Ships the real KYROlll SOUL plug-in: the full DSP chain, compiled as a genuine Audio Unit and VST3",
         "One SOUL control drives tape saturation, glue, tone and wow/flutter; 0 % stays bit-identical to the dry signal, with no noise floor",
         "New editor with the SOUL wheel, OUTPUT trim and BYPASS, and plug-in state that survives save and reload",
         "Audio Unit passes auval -strict with zero warnings and still appears under KYROlll as KYROlll SOUL",
-        "macOS builds are universal (Apple Silicon + Intel); the Windows VST3 is compiled from the same sources by the Windows build workflow"
+        "macOS builds are universal (Apple Silicon + Intel)"
       ],
       "image": "../assets/kyrolll-soul-plugin.png",
       "order": 1,
