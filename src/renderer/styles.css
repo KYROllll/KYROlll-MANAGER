@@ -199,6 +199,15 @@ h1, h2, h3, h4, h5, h6, p, label, .badge {
   opacity: 0.82;
 }
 
+/* Full KYROlll MANAGER lockup used in the footer in place of the bare wordmark. */
+.brand-logo-img--footer {
+  display: inline-block;
+  width: 96px;
+  height: auto;
+  vertical-align: middle;
+  opacity: 0.9;
+}
+
 .brand-wordmark-img--hero {
   width: clamp(220px, 32vw, 400px);
 }
@@ -905,7 +914,7 @@ h1, h2, h3, h4, h5, h6, p, label, .badge {
   padding: 28px 0 36px;
   border-top: 1px solid var(--line);
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
   align-items: center;
 }
 

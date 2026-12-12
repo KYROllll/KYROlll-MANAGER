@@ -498,7 +498,7 @@ function renderCard(plugin, index) {
         <h3 class="plugin-name">${brandTitle(plugin.name)}</h3>
         ${versionChip}
         ${isFeatured ? '<span class="badge">Flagship</span>' : ''}
-        ${isUpdate ? '<span class="badge update-badge">Update</span>' : ''}
+        ${isUpdate ? '<span class="badge update-badge">Plugin update</span>' : ''}
       </div>
       ${plugin.tagline ? `<p class="tagline">${brandTitle(plugin.tagline)}</p>` : ''}
       ${plugin.description ? `<p class="description">${brandTitle(plugin.description)}</p>` : ''}
@@ -608,7 +608,7 @@ function renderDetail(pluginId) {
 
 function renderFooter() {
   if (!snapshot) return;
-  $('#app-version').innerHTML = `${wordmark('brand-wordmark-img--footer')}${snapshot.appVersion ? ` ${escapeHtml(snapshot.appVersion)}` : ''}`;
+  $('#app-version').innerHTML = `<img class="brand-logo-img--footer" src="../assets/kyrolll-manager-logo.png" alt="KYROlll MANAGER" />${snapshot.appVersion ? ` <span class="footer-version">${escapeHtml(snapshot.appVersion)}</span>` : ''}`;
   $('#platform-label').textContent = `Built for ${platformLabel()}`;
 }
 
