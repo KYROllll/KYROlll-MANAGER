@@ -33,6 +33,9 @@ public:
     bool isMidiEffect() const override { return false; }
     double getTailLengthSeconds() const override { return 0.06; }
 
+    /** Incoming audio level (0…1), smoothed, for the editor's response display. */
+    float getInputLevel() const { return inputLevel.load (std::memory_order_relaxed); }
+
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
     void setCurrentProgram (int) override {}
@@ -53,6 +56,8 @@ private:
     std::atomic<float>* soulParameter = nullptr;
     std::atomic<float>* trimParameter = nullptr;
     std::atomic<float>* bypassParameter = nullptr;
+
+    std::atomic<float> inputLevel { 0.0f };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SoulAudioProcessor)
 };

@@ -96,6 +96,22 @@ void SoulAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
     if (numSamples <= 0 || totalOutputs <= 0)
         return;
 
+    // Incoming level, smoothed, for the editor's response display.
+    if (numSamples > 0 && totalOutputs > 0)
+    {
+        const auto* src = buffer.getReadPointer (0);
+        double sum = 0.0;
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const auto v = double (src[i]);
+            sum += v * v;
+        }
+        const auto rms = std::sqrt (sum / double (numSamples));
+        const auto current = inputLevel.load (std::memory_order_relaxed);
+        const auto smoothed = current * 0.85f + float (rms) * 0.15f;
+        inputLevel.store (smoothed, std::memory_order_relaxed);
+    }
+
     kyro::soul::Parameters parameters;
     parameters.soulPercent = soulParameter->load (std::memory_order_relaxed);
     parameters.outputTrimDb = trimParameter->load (std::memory_order_relaxed);

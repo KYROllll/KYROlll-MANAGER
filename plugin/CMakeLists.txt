@@ -16,6 +16,11 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 if(APPLE)
     set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Minimum macOS version")
+    # Universal by default: Logic Pro can run translated under Rosetta, and a
+    # translated host only loads x86_64 plug-ins, so an arm64-only AU is hidden.
+    if(NOT DEFINED CMAKE_OSX_ARCHITECTURES)
+        set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Target architectures")
+    endif()
 endif()
 
 #-------------------------------------------------------------------------------
@@ -41,6 +46,7 @@ endif()
 juce_add_binary_data(KyroSoulBrandData
     SOURCES
         assets/brand/flower_mark.png
+        assets/brand/kyrolll-0001.tiff
     NAMESPACE
         KyroSoulBrandData)
 
@@ -73,14 +79,23 @@ juce_add_plugin(KyroSoul
     VST3_CATEGORIES             Fx
     VST3_SUBCATEGORIES          Fx)
 
+# A linker-signed bundle (no _CodeSignature/CodeResources, Info.plist not bound)
+# is rejected by AudioComponentRegistrar, so Logic Pro never lists the AU.
+# Sign the AU bundle ad-hoc after every link; auval and Logic then see it.
+if(APPLE)
+    add_custom_command(TARGET KyroSoul_AU POST_BUILD
+        COMMAND codesign --force --deep --sign - "$<TARGET_FILE_DIR:KyroSoul_AU>/../.."
+        COMMENT "Signing KYROlll SOUL.component (ad-hoc)")
+endif()
+
 target_sources(KyroSoul PRIVATE
     src/core/SoulEngine.cpp
     src/plugin/PluginProcessor.cpp
     src/plugin/PluginEditor.cpp
     src/ui/BrandAssets.cpp
     src/ui/FlowerEmblem.cpp
-    src/ui/RustTexture.cpp
-    src/ui/SoulControls.cpp)
+    src/ui/SoulControls.cpp
+    src/ui/SoulScope.cpp)
 
 target_include_directories(KyroSoul PRIVATE src)
 

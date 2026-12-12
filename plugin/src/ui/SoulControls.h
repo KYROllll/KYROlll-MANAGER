@@ -8,10 +8,9 @@ namespace kyro
 {
 //==============================================================================
 /**
-    Hardware drawing for the plug-in's three controls: the big SOUL wheel, the
-    OUTPUT rail and the BYPASS switch. Nothing here animates: the faceplate is
-    a still photograph of an instrument, and the only moving part is the knob
-    the user is actually turning.
+    Drawing for the plug-in's three controls: the big SOUL wheel, the OUTPUT
+    rail and the BYPASS switch. The language is machined black metal and crisp
+    white line work: flat grey scales, a white travel mark and no glow.
 */
 class SoulLookAndFeel final : public juce::LookAndFeel_V4
 {
@@ -37,10 +36,9 @@ public:
 
 //==============================================================================
 /**
-    The SOUL wheel: a physical, fluted bakelite knob with a domed worn top, a
-    tarnished brass centre medallion and a painted cream pointer. It is a rotary
-    slider with no text box: the value lives on the faceplate, set in large type
-    beneath the knob.
+    The SOUL wheel: a black machined knob with a knurled skirt, a white pointer
+    and a white-lit travel scale. It is a rotary slider with no text box: the
+    value lives on the faceplate, set in large mono type beneath the knob.
 */
 class SoulKnob final : public juce::Slider
 {

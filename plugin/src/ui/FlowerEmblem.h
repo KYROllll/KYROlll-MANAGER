@@ -7,10 +7,10 @@
 
 namespace kyro
 {
-/** The KYROlll flower, weathered straight into the faceplate like old
-    silkscreen: no badge, no disc, no clean mount. The mark is eroded by its own
-    deterministic wear field, tinted to aged silver and stamped onto the rust,
-    so the surface shows through it the way a real screened emblem flakes away.
+/**
+    The KYROlll flower, printed clean in white on the black panel: no badge, no
+    disc and no weathering. The embedded mark is tinted to pure white once, and
+    a hairline frame with registration ticks gives it a technical mount.
 */
 class FlowerEmblem final : public juce::Component
 {
@@ -21,12 +21,10 @@ public:
     void paint (juce::Graphics& graphics) override;
 
 private:
-    void buildPlates();
+    void buildPlate();
 
     juce::Image mark;
-    juce::Image worn;       // the silver artwork, eroded and tinted
-    juce::Image shadow;     // a dark stamped silhouette, offset under it
-    juce::Image highlight;  // a thin lit lip, offset up-left
+    juce::Image plate; // the mark, flattened to pure white
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (FlowerEmblem)
 };

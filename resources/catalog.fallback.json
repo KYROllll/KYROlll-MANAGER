@@ -1,11 +1,11 @@
 {
   "schemaVersion": 2,
-  "updatedAt": "2026-12-04T02:06:52Z",
+  "updatedAt": "2026-12-12T11:29:16Z",
   "channel": "stable",
   "app": {
     "name": "KYROlll MANAGER",
-    "latestVersion": "1.0.16",
-    "updateNumber": 16,
+    "latestVersion": "1.0.17",
+    "updateNumber": 17,
     "releasedAt": "2026-12-01",
     "releaseNotes": [
       "App updates carry an explicit update number compared against the installed build",
@@ -38,7 +38,7 @@
     {
       "id": "kyrolll-soul",
       "name": "KYROlll SOUL",
-      "version": "1.4.2",
+      "version": "1.4.0",
       "tagline": "Vintage sample character, one knob.",
       "description": "A one-knob vintage sample-character processor: tape drive and glue, the low-mid body of a vintage console, a smoothly closed top end and a subtle transport drift. At 0 % it is bit-for-bit the dry take, and it is completely silent when nothing is playing.",
       "identifier": "store.kyrolll.soul",
@@ -47,20 +47,14 @@
         "VST3"
       ],
       "featured": true,
-      "releasedAt": "2026-11-29",
-      "size": 13179484,
+      "releasedAt": "2026-12-12",
+      "size": 13166551,
       "downloads": {
         "mac": {
-          "url": "https://raw.githubusercontent.com/KYROllll/KYROlll-MANAGER/main/resources/plugins/kyrolll-soul-1.4.2-mac.zip",
-          "fallbackUrl": "app://plugins/kyrolll-soul-1.4.2-mac.zip",
-          "sha256": "0502d0216ecbe0f0456da599f5caeb795543f6c49e1951667e486183dc20be59",
-          "size": 13179484
-        },
-        "win": {
-          "url": "https://raw.githubusercontent.com/KYROllll/KYROlll-MANAGER/main/resources/plugins/kyrolll-soul-1.4.2-win.zip",
-          "fallbackUrl": "app://plugins/kyrolll-soul-1.4.2-win.zip",
-          "sha256": "f394ae7e548caf7240b8213b05cfd64bcc90a4bae4392d844cfd238126510b89",
-          "size": 1639565
+          "url": "https://raw.githubusercontent.com/KYROllll/KYROlll-MANAGER/main/resources/plugins/kyrolll-soul-1.4.0-mac.zip",
+          "fallbackUrl": "app://plugins/kyrolll-soul-1.4.0-mac.zip",
+          "sha256": "4eaa9ee5fa2b4274576847d868615a52dd2e165d3249250571d41736cb421c89",
+          "size": 13166551
         }
       },
       "releaseNotes": [
