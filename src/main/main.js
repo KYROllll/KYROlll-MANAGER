@@ -9,6 +9,7 @@ const catalog = require('./catalog');
 const appUpdate = require('./appUpdate');
 const installedState = require('./installedState');
 const plugins = require('./plugins');
+const pluginSync = require('./pluginSync');
 const installer = require('./installer');
 const { pluginDirs, platformInfo } = require('./paths');
 
@@ -17,6 +18,8 @@ app.setName(config.appName);
 app.setAppUserModelId('com.kyrolll.KYROlll');
 const ROOT = path.join(__dirname, '..', '..');
 let mainWindow = null;
+let lastPluginSync = null;
+let pluginSyncRunning = false;
 
 async function buildSnapshot() {
   const catalogState = catalog.getState();
@@ -51,6 +54,7 @@ async function buildSnapshot() {
     appUpdateSource: updateState.source,
     appUpdateError: updateState.error,
     releaseFeedUrl: updateState.releaseFeedUrl,
+    pluginSync: lastPluginSync,
   };
 }
 
@@ -112,9 +116,77 @@ async function backgroundUpdateCheck() {
   try {
     const snapshot = await refreshAll();
     sendSnapshot(snapshot);
+    await autoSyncPluginsAndPublish();
   } catch {
     // Offline is expected; the renderer keeps the bundled catalog.
   }
+}
+
+/* ---------- automatic plug-in sync ---------- */
+
+function sendPluginSyncProgress(payload) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('hub:plugin-sync-progress', payload);
+  }
+}
+
+/**
+ * Bring every already-installed plug-in to the latest catalog version.
+ * The pass runs after the app starts (covering an app update) and after every
+ * catalog refresh (covering a newer catalog on the same app version). A
+ * plug-in with no bundle on disk is never installed here.
+ */
+async function autoSyncPlugins() {
+  if (!config.autoPluginSync || pluginSyncRunning) return null;
+  if (installer.isBusy()) return null;
+  pluginSyncRunning = true;
+  try {
+    const marker = await pluginSync.readMarker();
+    const trigger = pluginSync.syncTrigger({
+      markerAppVersion: marker.lastAppVersion,
+      appVersion: app.getVersion(),
+    });
+    const [state, bundles] = await Promise.all([installedState.read(), plugins.scan()]);
+    const result = await pluginSync.runPluginSync({
+      appVersion: app.getVersion(),
+      trigger,
+      catalog: catalog.getState().catalog,
+      state,
+      bundles,
+      platform: process.platform,
+      installPlugin: ({ plugin, previousBundles, onProgress }) =>
+        installer.runInstall({ plugin, previousBundles, onProgress }),
+      onProgress: sendPluginSyncProgress,
+    });
+    lastPluginSync = result;
+    return result;
+  } catch (err) {
+    lastPluginSync = {
+      trigger: 'error',
+      ranAt: new Date().toISOString(),
+      appVersion: app.getVersion(),
+      checked: 0,
+      candidates: 0,
+      updated: [],
+      failed: [{ id: null, name: 'Plugin sync', error: err.message || 'Automatic update failed.' }],
+      skipped: [],
+    };
+    return lastPluginSync;
+  } finally {
+    pluginSyncRunning = false;
+  }
+}
+
+/** Run the sync and push a fresh snapshot so the UI shows the result. */
+async function autoSyncPluginsAndPublish() {
+  const result = await autoSyncPlugins();
+  if (result) {
+    sendSnapshot(await buildSnapshot());
+    if (result.failed?.length) {
+      sendPluginSyncProgress({ phase: 'failed', name: 'Plugin sync', error: result.failed[0].error });
+    }
+  }
+  return result;
 }
 
 /* ---------- in-app installer download ---------- */
@@ -298,7 +370,12 @@ async function downloadAppUpdate(sender) {
 function registerIpc() {
   ipcMain.handle('hub:snapshot', () => buildSnapshot());
 
-  ipcMain.handle('hub:refresh-catalog', () => refreshAll());
+  ipcMain.handle('hub:refresh-catalog', async () => {
+    await refreshAll();
+    // A newer catalog also updates already-installed plug-ins.
+    await autoSyncPlugins();
+    return buildSnapshot();
+  });
 
   ipcMain.handle('hub:install', async (event, pluginId) => {
     const plugin = catalog.findPlugin(pluginId);
@@ -583,14 +660,17 @@ if (!app.requestSingleInstanceLock()) {
     buildMenu();
     createWindow();
 
-    if (config.autoCheckOnLaunch && (config.catalogUrl || config.releaseFeedUrl)) {
-      mainWindow.webContents.once('did-finish-load', () => {
+    mainWindow.webContents.once('did-finish-load', async () => {
+      // First pass uses the bundled/cached catalog, so an app update with
+      // installed plug-ins is handled without waiting for the network.
+      await autoSyncPluginsAndPublish();
+      if (config.autoCheckOnLaunch && (config.catalogUrl || config.releaseFeedUrl)) {
         backgroundUpdateCheck();
         // Keep long-running sessions current without hammering the network.
         clearInterval(updateTimer);
         updateTimer = setInterval(backgroundUpdateCheck, UPDATE_RECHECK_MS);
-      });
-    }
+      }
+    });
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();

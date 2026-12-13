@@ -92,6 +92,8 @@ module.exports = {
   pluginArchiveDir: path.join(resourcesDir(), 'plugins'),
   requestTimeoutMs: configNumber('requestTimeoutMs', 'KYROLLL_REQUEST_TIMEOUT_MS', 8000),
   autoCheckOnLaunch: configBoolean('autoCheckOnLaunch', 'KYROLLL_AUTO_CHECK', true),
+  // Keep installed plug-ins on the catalog's latest version automatically.
+  autoPluginSync: configBoolean('autoPluginSync', 'KYROLLL_AUTO_PLUGIN_SYNC', true),
   supportedArchiveExtensions: ['.zip', '.tar.gz', '.tgz'],
   configFile: configFile(),
 };

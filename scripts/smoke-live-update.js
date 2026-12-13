@@ -34,6 +34,8 @@ fs.mkdirSync(testUserData, { recursive: true });
 process.env.KYROLLL_STATE_DIR = realStateDir;
 process.env.KYROLLL_CATALOG_URL = `file://${catalogPath}`;
 process.env.KYROLLL_RELEASE_FEED_URL = 'off';
+// This test clicks the manual Update button, so keep automatic sync off.
+process.env.KYROLLL_AUTO_PLUGIN_SYNC = 'off';
 // No KYROLLL_COMPONENTS_DIR / KYROLLL_VST3_DIR overrides: use the real folders.
 
 function assert(condition, message) {

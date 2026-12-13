@@ -32,6 +32,9 @@ let catalogQuery = '';
 let catalogFormat = 'all';
 const dismissedAppUpdates = new Set();
 const notifiedAppUpdates = new Set();
+const notifiedPluginSync = new Set();
+let pluginSyncProgress = null;
+let dismissedPluginSync = null;
 
 /* An app release is identified by version + explicit update number, so a
    re-released build with the same version string is still a new update. */
@@ -519,6 +522,72 @@ function maybeNotifyAppUpdate() {
   showToast(`${appReleaseLabel(update)} is available.`);
 }
 
+/* Automatic plug-in sync feedback. The main process updates already-installed
+   plug-ins after an app update or a newer catalog arrives; this banner says
+   what changed, and progress lines cover an update in flight. */
+function pluginSyncResultKey(result) {
+  return result?.ranAt || '';
+}
+
+function renderPluginSync() {
+  const section = $('#plugin-sync');
+  const text = $('#plugin-sync-text');
+  if (!section || !text) return;
+  const result = snapshot?.pluginSync;
+  const progress = pluginSyncProgress;
+  const key = pluginSyncResultKey(result);
+  const dismissed = Boolean(key) && dismissedPluginSync === key;
+  const lines = [];
+
+  if (progress && progress.phase === 'updating') {
+    const delta =
+      progress.fromVersion && progress.toVersion ? ` v${progress.fromVersion} → v${progress.toVersion}` : '';
+    const percent = progress.percent != null ? ` · ${Math.round(progress.percent)}%` : '';
+    const detail = progress.detail || progress.stepLabel || '';
+    lines.push(`Updating ${progress.name}${delta}${percent}${detail ? ` · ${detail}` : ''}.`);
+  }
+
+  if (result && !dismissed) {
+    const updated = result.updated || [];
+    const failed = result.failed || [];
+    if (updated.length) {
+      const list = updated.map((entry) => `${entry.name} v${entry.fromVersion} → v${entry.toVersion}`).join(', ');
+      const why = result.trigger === 'app-update' ? 'after the KYROlll MANAGER update' : 'from the latest catalog';
+      lines.push(
+        `${updated.length === 1 ? 'Plug-in' : 'Plug-ins'} automatically updated to the latest version ${why}: ${list}.`
+      );
+    }
+    for (const entry of failed) {
+      const delta = entry.fromVersion && entry.toVersion ? ` from v${entry.fromVersion} to v${entry.toVersion}` : '';
+      lines.push(`Could not update ${entry.name}${delta}: ${entry.error} Use the Update button to try again.`);
+    }
+  }
+
+  if (!lines.length) {
+    section.hidden = true;
+    return;
+  }
+  section.hidden = false;
+  section.classList.toggle('is-warning', Boolean((result?.failed || []).length));
+  text.textContent = lines.join(' ');
+}
+
+function maybeNotifyPluginSync() {
+  const result = snapshot?.pluginSync;
+  const key = pluginSyncResultKey(result);
+  if (!key || notifiedPluginSync.has(key)) return;
+  const updated = result.updated || [];
+  const failed = result.failed || [];
+  if (!updated.length && !failed.length) return;
+  notifiedPluginSync.add(key);
+  if (updated.length) {
+    const count = updated.length === 1 ? updated[0].name : `${updated.length} plug-ins`;
+    showToast(`${count} updated to the latest version.`);
+  } else {
+    showToast(`Automatic plug-in update failed: ${failed[0].name}. Use Update to try again.`);
+  }
+}
+
 async function recheckAppUpdate() {
   appDownload = null;
   try {
@@ -881,10 +950,12 @@ function render() {
   renderCatalogControls();
   renderCatalogError();
   renderAppUpdate();
+  renderPluginSync();
   renderCatalog();
   renderFooter();
   if (selectedPluginId) renderDetail(selectedPluginId);
   maybeNotifyAppUpdate();
+  maybeNotifyPluginSync();
 }
 
 /* ---------- install sheet ---------- */
@@ -1178,6 +1249,10 @@ document.addEventListener('click', (event) => {
       if (snapshot?.appUpdate?.latestVersion) dismissedAppUpdates.add(appReleaseKey(snapshot.appUpdate));
       renderAppUpdate();
       break;
+    case 'dismiss-plugin-sync':
+      dismissedPluginSync = pluginSyncResultKey(snapshot?.pluginSync);
+      renderPluginSync();
+      break;
     case 'refresh':
       handleRefresh();
       break;
@@ -1242,9 +1317,16 @@ document.addEventListener('keydown', (event) => {
 
 api.onInstallProgress(updateSheetProgress);
 
+api.onPluginSyncProgress((payload) => {
+  if (!payload) return;
+  pluginSyncProgress = payload.phase === 'updating' ? payload : null;
+  renderPluginSync();
+});
+
 api.onSnapshotUpdated((next) => {
   if (!next) return;
   snapshot = next;
+  pluginSyncProgress = null;
   render();
 });
 

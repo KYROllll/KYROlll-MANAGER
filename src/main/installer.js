@@ -438,6 +438,46 @@ async function sha256(file) {
   });
 }
 
+/**
+ * Old-version cleanup for an update. Previous bundle paths are validated
+ * against the configured plug-in folders first, so a malformed installed.json
+ * can never turn this into an arbitrary delete. A bundle that is about to be
+ * swapped in under the same file name is left to placeBundles, which keeps the
+ * crash-safe backup; every other previous bundle is removed before the new
+ * version lands so two versions never sit side by side.
+ */
+async function removeStaleBundles(previousBundles, bundles, run) {
+  const nextNames = new Set(bundles.map((bundle) => `${bundle.format}:${bundle.name}`));
+  const removed = [];
+  const seen = new Set();
+
+  for (const previous of previousBundles || []) {
+    if (!previous || typeof previous.path !== 'string') continue;
+    const resolved = path.resolve(previous.path);
+    if (seen.has(resolved)) continue;
+    seen.add(resolved);
+
+    const name = path.basename(resolved);
+    const extension = path.extname(name).toLowerCase();
+    const format = extension === '.component' ? 'AU' : extension === '.vst3' ? 'VST3' : null;
+    if (!format) continue;
+    if (nextNames.has(`${format}:${name}`)) continue;
+    if (!isInsidePluginDir(resolved)) continue;
+
+    try {
+      await fs.rm(resolved, { recursive: true, force: true });
+      removed.push(resolved);
+      emit(run, 'installing', 74, { detail: `Removed old ${name}` });
+    } catch (err) {
+      throw new InstallError(
+        `Could not remove the previous ${name} — close your DAW and try again. ${err.message}`,
+        'OLD_VERSION_CLEANUP_FAILED'
+      );
+    }
+  }
+  return removed;
+}
+
 async function placeBundles(bundles, run) {
   const swaps = [];
   const staged = [];
@@ -497,7 +537,7 @@ async function placeBundles(bundles, run) {
   return swaps.map(({ target }) => target);
 }
 
-async function runInstall({ plugin, onProgress }) {
+async function runInstall({ plugin, onProgress, previousBundles = [] }) {
   if (runs.size > 0) throw new InstallError('Another installation is already running.', 'BUSY');
   const downloadInfo = catalog.downloadFor(plugin);
   if (!downloadInfo || !downloadInfo.url) {
@@ -572,6 +612,10 @@ async function runInstall({ plugin, onProgress }) {
     emit(run, 'installing', 74, {
       detail: `Found ${bundles.length} ${run.formatsLabel} bundle${bundles.length === 1 ? '' : 's'}`,
     });
+    // Replace the installed version: remove any bundle with a different file
+    // name first, then swap the same-name bundles atomically in placeBundles.
+    const removedOld = await removeStaleBundles(previousBundles, bundles, run);
+    ensureNotCancelled(run);
     const placed = await placeBundles(bundles, run);
     ensureNotCancelled(run);
     await holdPhase(run, 'installing', 500);
@@ -582,6 +626,7 @@ async function runInstall({ plugin, onProgress }) {
       platform: platformKey(),
       installedAt: new Date().toISOString(),
       sourceUrl,
+      previousBundlesRemoved: removedOld,
       bundles: bundles.map((bundle, index) => ({
         format: bundle.format,
         name: bundle.name,
@@ -652,6 +697,10 @@ async function uninstallPlugin({ pluginId, plugin = null, record = null, detecte
   return { removed, skipped, pluginId, plugin: plugin?.name || null };
 }
 
+function isBusy() {
+  return runs.size > 0;
+}
+
 function cancel(runId) {
   if (runId && runs.has(runId)) {
     runs.get(runId).cancelled = true;
@@ -661,4 +710,13 @@ function cancel(runId) {
   return runs.size > 0;
 }
 
-module.exports = { runInstall, uninstallPlugin, cancel, InstallError, findBundles, formatBytes };
+module.exports = {
+  runInstall,
+  uninstallPlugin,
+  cancel,
+  isBusy,
+  removeStaleBundles,
+  InstallError,
+  findBundles,
+  formatBytes,
+};

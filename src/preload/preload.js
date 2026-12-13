@@ -24,6 +24,11 @@ contextBridge.exposeInMainWorld('kyrolll', {
     ipcRenderer.on('hub:trigger-app-download', listener);
     return () => ipcRenderer.removeListener('hub:trigger-app-download', listener);
   },
+  onPluginSyncProgress: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('hub:plugin-sync-progress', listener);
+    return () => ipcRenderer.removeListener('hub:plugin-sync-progress', listener);
+  },
   onInstallProgress: (callback) => {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on('hub:install-progress', listener);

@@ -131,6 +131,8 @@ process.env.KYROLLL_CATALOG_URL = `file://${catalogPath}`;
 // Keep the smoke run fully offline: the real app defaults to the live GitHub
 // release feed, which must not override this fixture.
 process.env.KYROLLL_RELEASE_FEED_URL = 'off';
+// This fixture checks the manual Update button, so keep automatic sync off.
+process.env.KYROLLL_AUTO_PLUGIN_SYNC = 'off';
 
 const { app } = require('electron');
 
