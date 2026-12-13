@@ -27,7 +27,7 @@
     "smoke:live-update": "electron scripts/smoke-live-update.js",
     "verify:build": "node scripts/verify-build-config.js",
     "verify:payload": "node scripts/verify-plugin-payload.js",
-    "test": "npm run verify:build && npm run verify:payload && npm run smoke && npm run smoke:update && npm run smoke:plugin-update && npm run smoke:plugin-remote && npm run smoke:app-download && npm run smoke:app-release && npm run smoke:app-missing",
+    "test": "npm run verify:build && npm run verify:payload && npm run smoke && npm run smoke:update && npm run smoke:plugin-update && npm run smoke:plugin-remote && npm run smoke:app-download && npm run smoke:app-release && npm run smoke:app-missing && npm run smoke:ui",
     "dist": "npm run dist:mac",
     "dist:mac": "electron-builder --mac --arm64 --x64 --publish never",
     "dist:mac:arm64": "electron-builder --mac --arm64",

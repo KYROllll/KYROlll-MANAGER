@@ -27,6 +27,9 @@ let selectedPluginId = null;
 let toastTimer = null;
 let refreshing = false;
 let appDownload = null;
+let activeCatalogView = 'catalog';
+let catalogQuery = '';
+let catalogFormat = 'all';
 const dismissedAppUpdates = new Set();
 const notifiedAppUpdates = new Set();
 
@@ -57,6 +60,91 @@ function escapeHtml(value) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+/* ---------- 3D showcase ---------- */
+
+/* The plug-in art is a physical object: pointer movement tilts the stage,
+   parallaxes the artwork and slides a light sheen across the surface. The
+   custom properties below are the only state; CSS owns the actual motion, so
+   the card settles back with a single long easing when the pointer leaves. */
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const TILT_MAX = 6;
+const tilt = { surface: null, frame: 0, x: 0, y: 0 };
+
+function canTilt() {
+  return !reducedMotion.matches;
+}
+
+function tiltSurfaceFrom(target) {
+  return target instanceof Element ? target.closest('[data-tilt]') : null;
+}
+
+function writeTilt() {
+  tilt.frame = 0;
+  const surface = tilt.surface;
+  if (!surface) return;
+  const rect = surface.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const px = Math.max(-1, Math.min(1, ((tilt.x - rect.left) / rect.width) * 2 - 1));
+  const py = Math.max(-1, Math.min(1, ((tilt.y - rect.top) / rect.height) * 2 - 1));
+  surface.style.setProperty('--rx', `${(-py * TILT_MAX).toFixed(2)}deg`);
+  surface.style.setProperty('--ry', `${(px * TILT_MAX).toFixed(2)}deg`);
+  surface.style.setProperty('--px', px.toFixed(3));
+  surface.style.setProperty('--py', py.toFixed(3));
+  surface.style.setProperty('--mx', `${(((tilt.x - rect.left) / rect.width) * 100).toFixed(1)}%`);
+  surface.style.setProperty('--my', `${(((tilt.y - rect.top) / rect.height) * 100).toFixed(1)}%`);
+  surface.style.setProperty('--glow', '1');
+}
+
+function resetSurface(surface) {
+  if (!surface) return;
+  surface.classList.remove('is-tilting');
+  surface.style.setProperty('--rx', '0deg');
+  surface.style.setProperty('--ry', '0deg');
+  surface.style.setProperty('--px', '0');
+  surface.style.setProperty('--py', '0');
+  surface.style.setProperty('--glow', '0');
+}
+
+function resetTilt() {
+  if (tilt.frame) cancelAnimationFrame(tilt.frame);
+  tilt.frame = 0;
+  resetSurface(tilt.surface);
+  tilt.surface = null;
+}
+
+function handlePointerMove(event) {
+  if (!canTilt() || event.pointerType === 'touch') return;
+  const surface = tiltSurfaceFrom(event.target);
+  if (!surface) {
+    if (tilt.surface) resetTilt();
+    return;
+  }
+  if (tilt.surface && tilt.surface !== surface) resetSurface(tilt.surface);
+  tilt.surface = surface;
+  surface.classList.add('is-tilting');
+  tilt.x = event.clientX;
+  tilt.y = event.clientY;
+  if (!tilt.frame) tilt.frame = requestAnimationFrame(writeTilt);
+}
+
+function handlePointerOut(event) {
+  const surface = tilt.surface;
+  if (!surface) return;
+  if (!(event.target instanceof Node) || !surface.contains(event.target)) return;
+  if (event.relatedTarget instanceof Node && surface.contains(event.relatedTarget)) return;
+  resetTilt();
+}
+
+document.addEventListener('pointermove', handlePointerMove, { passive: true });
+document.addEventListener('pointerout', handlePointerOut, { passive: true });
+document.addEventListener('pointerleave', resetTilt, true);
+window.addEventListener('blur', resetTilt);
+if (reducedMotion.addEventListener) {
+  reducedMotion.addEventListener('change', () => {
+    if (reducedMotion.matches) resetTilt();
+  });
 }
 
 /* Every visible brand mention uses the authentic wordmark graphic, so the
@@ -139,6 +227,45 @@ function versionDelta(plugin) {
   return `v${plugin.version}`;
 }
 
+function isInstalled(plugin) {
+  return Boolean(plugin) && plugin.status !== 'not-installed';
+}
+
+function pluginFormats(plugin) {
+  return Array.isArray(plugin?.allFormats) && plugin.allFormats.length ? plugin.allFormats : plugin?.formats || [];
+}
+
+function matchesCatalogSearch(plugin, query) {
+  if (!query) return true;
+  const haystack = [
+    plugin.name,
+    plugin.tagline,
+    plugin.description,
+    plugin.identifier,
+    ...(plugin.releaseNotes || []),
+    ...(plugin.changelog || []),
+    ...pluginFormats(plugin),
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+  return haystack.includes(query.toLowerCase());
+}
+
+function matchesCatalogFormat(plugin, format) {
+  if (format === 'all') return true;
+  return pluginFormats(plugin).some((entry) => String(entry).toUpperCase() === format);
+}
+
+function visiblePlugins() {
+  const plugins = snapshot?.plugins || [];
+  return plugins.filter((plugin) => {
+    if (activeCatalogView === 'installed' && !isInstalled(plugin)) return false;
+    if (!matchesCatalogFormat(plugin, catalogFormat)) return false;
+    return matchesCatalogSearch(plugin, catalogQuery);
+  });
+}
+
 /* ---------- catalog ---------- */
 
 function renderChip() {
@@ -153,7 +280,7 @@ function renderChip() {
 
 function renderHero() {
   const plugins = snapshot?.plugins || [];
-  const installed = plugins.filter((plugin) => plugin.status !== 'not-installed').length;
+  const installed = plugins.filter(isInstalled).length;
 
   // Updates run automatically, so the hero deliberately shows no update
   // counter or "n updates ready" badge.
@@ -180,6 +307,61 @@ function renderCatalogMeta() {
   const parts = [snapshot.catalog?.channel || 'stable', `schema v${snapshot.catalog?.schemaVersion ?? 1}`];
   if (snapshot.catalog?.updatedAt) parts.push(`updated ${formatDate(snapshot.catalog.updatedAt)}`);
   meta.textContent = parts.join(' · ');
+}
+
+function renderCatalogControls() {
+  const plugins = snapshot?.plugins || [];
+  const installed = plugins.filter(isInstalled).length;
+  const shown = visiblePlugins();
+  const isInstalledView = activeCatalogView === 'installed';
+  const viewTotal = isInstalledView ? installed : plugins.length;
+  const filtering = Boolean(catalogQuery) || catalogFormat !== 'all';
+
+  $('#catalog-count').textContent = String(plugins.length).padStart(2, '0');
+  $('#installed-count').textContent = String(installed).padStart(2, '0');
+
+  document.querySelectorAll('.view-tab').forEach((tab) => {
+    const active = tab.dataset.view === activeCatalogView;
+    tab.classList.toggle('is-active', active);
+    tab.setAttribute('aria-selected', String(active));
+    tab.tabIndex = active ? 0 : -1;
+  });
+
+  const search = $('#catalog-search');
+  if (search && search.value !== catalogQuery) search.value = catalogQuery;
+  search?.closest('.search-field')?.classList.toggle('has-query', Boolean(catalogQuery));
+  const clear = $('#search-clear');
+  if (clear) clear.hidden = !catalogQuery;
+
+  const filter = $('#format-filter');
+  if (filter && filter.value !== catalogFormat) filter.value = catalogFormat;
+
+  $('#catalog-title').textContent = isInstalledView ? 'Installed' : 'Catalog';
+  $('#catalog-summary').textContent = filtering
+    ? `${String(shown.length).padStart(2, '0')} of ${String(viewTotal).padStart(2, '0')} shown`
+    : `${String(viewTotal).padStart(2, '0')} ${isInstalledView ? 'installed' : 'in catalog'}`;
+}
+
+function setCatalogView(view) {
+  if (view !== 'catalog' && view !== 'installed') return;
+  if (activeCatalogView === view) return;
+  activeCatalogView = view;
+  renderCatalogControls();
+  renderCatalog();
+}
+
+function clearCatalogSearch({ focus = true } = {}) {
+  catalogQuery = '';
+  renderCatalogControls();
+  renderCatalog();
+  if (focus) $('#catalog-search')?.focus();
+}
+
+function resetCatalogFilters() {
+  catalogQuery = '';
+  catalogFormat = 'all';
+  renderCatalogControls();
+  renderCatalog();
 }
 
 function renderCatalogError() {
@@ -453,11 +635,22 @@ function releaseNotesBlock(plugin, summary) {
        </details>`;
 }
 
-function renderCard(plugin, index) {
+function tiltLayers(src, alt = '') {
+  return `<span class="tilt-aura" aria-hidden="true"></span>
+      <div class="tilt-stage">
+        <div class="tilt-art"><img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" draggable="false" /></div>
+        <span class="tilt-glare" aria-hidden="true"></span>
+        <span class="tilt-sheen" aria-hidden="true"></span>
+        <span class="tilt-edge" aria-hidden="true"></span>
+        <span class="tilt-reflection" aria-hidden="true"></span>
+      </div>`;
+}
+
+function renderCard(plugin) {
   const status = STATUS_LABELS[plugin.status] || STATUS_LABELS['not-installed'];
   const isFeatured = Boolean(plugin.featured);
   const isUpdate = plugin.status === 'update-available';
-  const isInstalled = plugin.status !== 'not-installed';
+  const installed = isInstalled(plugin);
   const actionDisabled = !downloadFor(plugin)?.url;
   const actionClass = isUpdate ? 'primary' : plugin.status === 'installed' ? 'ghost' : 'primary';
   const notes = releaseNotesBlock(plugin, isUpdate ? `Changelog · ${versionDelta(plugin)}` : `What's new in ${plugin.version}`);
@@ -480,7 +673,7 @@ function renderCard(plugin, index) {
     platformLabel(),
   ].filter(Boolean);
 
-  const removeButton = isInstalled
+  const removeButton = installed
     ? `<button
             type="button"
             class="btn small ghost danger"
@@ -491,9 +684,16 @@ function renderCard(plugin, index) {
     : '';
 
   const previewSrc = plugin.image || plugin.preview || '../assets/kyrolll-soul-plugin.png';
+  const kickerFormats = formatList(pluginFormats(plugin));
   return `
-    <article class="plugin-card${isFeatured ? ' featured' : ''}${isUpdate ? ' update-card' : ''}" data-action="open-detail" data-plugin-id="${escapeHtml(plugin.id)}" data-plugin="${escapeHtml(plugin.id)}">
-      <div class="card-preview"><img src="${escapeHtml(previewSrc)}" alt="" /></div>
+    <article class="plugin-card${isFeatured ? ' featured' : ''}${isUpdate ? ' update-card' : ''}" data-action="open-detail" data-plugin-id="${escapeHtml(plugin.id)}" data-plugin="${escapeHtml(plugin.id)}" title="Open ${escapeHtml(plugin.name)} details">
+      <div class="card-preview" data-tilt>
+        ${tiltLayers(previewSrc)}
+      </div>
+      <p class="card-kicker">
+        <span>${isFeatured ? 'Flagship plug-in' : 'Audio plug-in'}</span>
+        ${kickerFormats ? `<span class="card-kicker-sep">/</span><span>${escapeHtml(kickerFormats)}</span>` : ''}
+      </p>
       <div class="card-top">
         <h3 class="plugin-name">${brandTitle(plugin.name)}</h3>
         ${versionChip}
@@ -523,9 +723,28 @@ function renderCard(plugin, index) {
 
 function renderCatalog() {
   const grid = $('#plugin-grid');
-  const plugins = snapshot?.plugins || [];
+  const plugins = visiblePlugins();
   if (!plugins.length) {
-    grid.innerHTML = `<p class="description">No plugins in this catalog yet.</p>`;
+    const all = snapshot?.plugins || [];
+    const installedTotal = all.filter(isInstalled).length;
+    let title = 'No plugins in this catalog yet.';
+    let detail = 'The catalog will fill in as soon as a release is published.';
+    let action = '';
+    if (activeCatalogView === 'installed' && !installedTotal) {
+      title = 'No plugins installed yet.';
+      detail = 'Open the catalog and install a plug-in — it will show up here with its local version.';
+      action = '<button type="button" class="btn ghost" data-action="set-view" data-view="catalog">Browse Catalog</button>';
+    } else if (catalogQuery || catalogFormat !== 'all') {
+      title = 'No plugins match those filters.';
+      detail = 'Try a different search or clear the format filter.';
+      action = '<button type="button" class="btn ghost" data-action="reset-filters">Clear Filters</button>';
+    }
+    grid.innerHTML = `
+      <div class="catalog-empty">
+        <h3>${escapeHtml(title)}</h3>
+        <p>${escapeHtml(detail)}</p>
+        ${action}
+      </div>`;
     return;
   }
   grid.innerHTML = plugins.map(renderCard).join('');
@@ -534,6 +753,7 @@ function renderCatalog() {
 function openDetail(pluginId) {
   const plugin = (snapshot?.plugins || []).find((entry) => entry.id === pluginId);
   if (!plugin) return;
+  resetTilt();
   selectedPluginId = pluginId;
   $('#catalog-section').hidden = true;
   $('#plugin-detail').hidden = false;
@@ -541,6 +761,7 @@ function openDetail(pluginId) {
 }
 
 function closeDetail() {
+  resetTilt();
   selectedPluginId = null;
   $('#plugin-detail').hidden = true;
   $('#catalog-section').hidden = false;
@@ -551,12 +772,17 @@ function renderDetail(pluginId) {
   if (!plugin) return;
   const status = STATUS_LABELS[plugin.status] || STATUS_LABELS['not-installed'];
   const isUpdate = plugin.status === 'update-available';
-  const isInstalled = plugin.status !== 'not-installed';
+  const installed = isInstalled(plugin);
   const actionDisabled = !downloadFor(plugin)?.url;
   const actionClass = isUpdate ? 'primary' : plugin.status === 'installed' ? 'ghost' : 'primary';
-  const notes = Array.isArray(plugin.releaseNotes) && plugin.releaseNotes.length
-    ? `<ul class="detail-notes">${plugin.releaseNotes.map((note) => `<li>${brandTitle(note)}</li>`).join('')}</ul>`
-    : '<p class="description">No release notes.</p>';
+  const noteList = Array.isArray(plugin.releaseNotes) && plugin.releaseNotes.length
+    ? plugin.releaseNotes
+    : Array.isArray(plugin.changelog)
+      ? plugin.changelog
+      : [];
+  const notes = noteList.length
+    ? `<ul class="detail-notes">${noteList.map((note) => `<li>${brandTitle(note)}</li>`).join('')}</ul>`
+    : '<p class="description">No release notes for this version yet.</p>';
   const formats = (plugin.formats || [])
     .map((format) => {
       const missing = plugin.status !== 'not-installed' && !(plugin.formatsInstalled || []).includes(format);
@@ -564,45 +790,79 @@ function renderDetail(pluginId) {
     })
     .join('');
 
+  const detected = Array.isArray(plugin.detectedPaths) ? plugin.detectedPaths : [];
+  const detectedRow = detected.length
+    ? `<div class="detail-row detail-row--stack">
+         <span class="detail-label">Bundles</span>
+         <div class="detail-path-list">
+           ${detected
+             .map(
+               (bundle) => `<span class="detail-path"><span class="format-pill">${escapeHtml(bundle.format)}</span><code>${escapeHtml(shortenPath(bundle.path))}</code></span>`
+             )
+             .join('')}
+         </div>
+       </div>`
+    : '';
   const installedRow =
-    isInstalled && plugin.installedVersion
+    installed && plugin.installedVersion
       ? `<div class="detail-row"><span class="detail-label">Installed</span><span class="detail-value">v${escapeHtml(plugin.installedVersion)}</span></div>`
       : '';
-  const changelogTitle = isUpdate ? `Changelog · ${versionDelta(plugin)}` : "What's new";
-  const uninstallButton = isInstalled
+  const identifierRow = plugin.identifier
+    ? `<div class="detail-row detail-row--stack"><span class="detail-label">Identifier</span><span class="detail-value detail-value--code">${escapeHtml(plugin.identifier)}</span></div>`
+    : '';
+  const changelogTitle = isUpdate ? `Release notes · ${versionDelta(plugin)}` : 'Release notes';
+  const uninstallButton = installed
     ? `<button type="button" class="btn ghost danger" data-action="uninstall" data-plugin-id="${escapeHtml(plugin.id)}">Uninstall</button>`
     : '';
 
   const previewSrc = plugin.image || plugin.preview || '../assets/kyrolll-soul-plugin.png';
+  const kickerFormats = formatList(pluginFormats(plugin));
   $('#detail-content').innerHTML = `
     <div class="detail-head">
-      <div class="detail-cover"><img src="${escapeHtml(previewSrc)}" alt="" /></div>
+      <div class="detail-showcase" data-tilt>
+        ${tiltLayers(previewSrc)}
+      </div>
       <div class="detail-meta">
-        <p class="eyebrow">${wordmark('brand-wordmark-img--eyebrow')} <span class="eyebrow-sep">/</span> ${escapeHtml(plugin.featured ? 'Flagship' : 'Plugin')}</p>
+        <p class="eyebrow">${wordmark('brand-wordmark-img--eyebrow')} <span class="eyebrow-sep">/</span> ${escapeHtml(plugin.featured ? 'Flagship' : 'Plugin')}${kickerFormats ? ` <span class="eyebrow-sep">/</span> ${escapeHtml(kickerFormats)}` : ''}</p>
         <h2 class="detail-name">${brandTitle(plugin.name)}</h2>
         <p class="detail-tagline">${brandTitle(plugin.tagline || '')}</p>
+        <div class="detail-head-actions">
+          <span class="status ${status.className}"><span class="status-dot"></span>${status.text}</span>
+          <span class="detail-version">${isUpdate ? escapeHtml(versionDelta(plugin)) : `v${escapeHtml(plugin.version)}`}</span>
+        </div>
       </div>
     </div>
     <div class="detail-body">
-      <div class="detail-col">
-        <h3 class="detail-section-title">Overview</h3>
-        <p class="detail-description">${brandTitle(plugin.description || '')}</p>
-        <h3 class="detail-section-title">${escapeHtml(changelogTitle)}</h3>
-        ${notes}
+      <div class="detail-col detail-main">
+        <section class="detail-block">
+          <h3 class="detail-section-title">Overview</h3>
+          <p class="detail-description">${brandTitle(plugin.description || 'No overview has been published for this plug-in yet.')}</p>
+        </section>
+        <section class="detail-block">
+          <h3 class="detail-section-title">${escapeHtml(changelogTitle)}</h3>
+          ${notes}
+        </section>
       </div>
-      <div class="detail-col detail-side">
-        <div class="detail-row"><span class="detail-label">Version</span><span class="detail-value">${isUpdate ? escapeHtml(versionDelta(plugin)) : `v${escapeHtml(plugin.version)}`}</span></div>
-        ${installedRow}
-        <div class="detail-row"><span class="detail-label">Status</span><span class="status ${status.className}"><span class="status-dot"></span>${status.text}</span></div>
-        <div class="detail-row"><span class="detail-label">Formats</span><span class="formats">${formats}</span></div>
-        <div class="detail-row"><span class="detail-label">Platform</span><span class="detail-value">${escapeHtml(platformLabel())}</span></div>
-        ${plugin.size ? `<div class="detail-row"><span class="detail-label">Size</span><span class="detail-value">${escapeHtml(formatSize(plugin.size))}</span></div>` : ''}
-        ${plugin.releasedAt ? `<div class="detail-row"><span class="detail-label">Released</span><span class="detail-value">${escapeHtml(formatDate(plugin.releasedAt))}</span></div>` : ''}
+      <aside class="detail-col detail-side" aria-label="Technical specifications and actions">
+        <h3 class="detail-section-title">Technical specs</h3>
+        <div class="spec-list">
+          <div class="detail-row"><span class="detail-label">Version</span><span class="detail-value">${isUpdate ? escapeHtml(versionDelta(plugin)) : `v${escapeHtml(plugin.version)}`}</span></div>
+          ${installedRow}
+          <div class="detail-row"><span class="detail-label">Status</span><span class="status ${status.className}"><span class="status-dot"></span>${status.text}</span></div>
+          <div class="detail-row"><span class="detail-label">Formats</span><span class="formats">${formats}</span></div>
+          <div class="detail-row"><span class="detail-label">Platform</span><span class="detail-value">${escapeHtml(platformLabel())}</span></div>
+          ${plugin.size ? `<div class="detail-row"><span class="detail-label">Size</span><span class="detail-value">${escapeHtml(formatSize(plugin.size))}</span></div>` : ''}
+          ${plugin.releasedAt ? `<div class="detail-row"><span class="detail-label">Released</span><span class="detail-value">${escapeHtml(formatDate(plugin.releasedAt))}</span></div>` : ''}
+          <div class="detail-row"><span class="detail-label">Channel</span><span class="detail-value">${escapeHtml(snapshot?.catalog?.channel || 'stable')}</span></div>
+          ${identifierRow}
+          ${detectedRow}
+        </div>
         <div class="detail-actions">
           <button type="button" class="btn ${actionClass}" data-action="install" data-plugin-id="${escapeHtml(plugin.id)}" ${actionDisabled ? 'disabled' : ''}>${escapeHtml(actionLabel(plugin))}</button>
           ${uninstallButton}
         </div>
-      </div>
+        ${installed ? '<p class="detail-note">Uninstall removes the detected bundles from your plug-in folders. Your DAW may need a rescan.</p>' : ''}
+      </aside>
     </div>`;
 }
 
@@ -613,10 +873,12 @@ function renderFooter() {
 }
 
 function render() {
+  resetTilt();
   if (snapshot?.platform?.id) document.body.dataset.platform = snapshot.platform.id;
   renderChip();
   renderHero();
   renderCatalogMeta();
+  renderCatalogControls();
   renderCatalogError();
   renderAppUpdate();
   renderCatalog();
@@ -891,6 +1153,15 @@ document.addEventListener('click', (event) => {
     case 'back-to-catalog':
       closeDetail();
       break;
+    case 'set-view':
+      setCatalogView(trigger.dataset.view);
+      break;
+    case 'clear-search':
+      clearCatalogSearch();
+      break;
+    case 'reset-filters':
+      resetCatalogFilters();
+      break;
     case 'install':
       startInstall(trigger.dataset.pluginId);
       break;
@@ -924,7 +1195,46 @@ document.addEventListener('click', (event) => {
   }
 });
 
+/* ---------- catalog controls ---------- */
+
+function isTypingTarget(target) {
+  return target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName);
+}
+
+const catalogSearch = $('#catalog-search');
+catalogSearch?.addEventListener('input', () => {
+  catalogQuery = catalogSearch.value;
+  renderCatalogControls();
+  renderCatalog();
+});
+
+$('#format-filter')?.addEventListener('change', (event) => {
+  catalogFormat = event.target.value;
+  renderCatalogControls();
+  renderCatalog();
+});
+
 document.addEventListener('keydown', (event) => {
+  const search = $('#catalog-search');
+  if (event.key === '/' && !isTypingTarget(event.target) && !event.metaKey && !event.ctrlKey && !event.altKey) {
+    if (search && !$('#catalog-section').hidden) {
+      event.preventDefault();
+      search.focus();
+      search.select();
+    }
+    return;
+  }
+
+  if (event.key === 'Escape' && event.target === search) {
+    if (catalogQuery) {
+      event.preventDefault();
+      clearCatalogSearch();
+    } else {
+      search.blur();
+    }
+    return;
+  }
+
   if (event.key !== 'Escape' || !activeInstall) return;
   if (activeInstall.status === 'running') cancelInstall();
   else closeSheet();
