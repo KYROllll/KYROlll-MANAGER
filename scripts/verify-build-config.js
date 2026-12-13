@@ -150,9 +150,10 @@ const dmgWindow = build.dmg?.window || {};
 const appSlot = dmgContents.find((item) => item.type === 'file' && !item.path) || {};
 const applicationsSlot = dmgContents.find((item) => item.type === 'link') || {};
 const commandSheetSlot = dmgContents.find((item) => item.type === 'file' && item.path) || {};
-// 660x420 keeps brand, icon row, command sheet, caption, pointer and the
-// version footer inside one unscrolled Finder window, with 96 pt icons.
-check('DMG window is 660x420', dmgWindow.width === 660 && dmgWindow.height === 420);
+// 660x520 keeps brand, icon row, command sheet, caption, pointer and the
+// version footer inside one unscrolled Finder window, with 96 pt icons and
+// enough top/bottom slack that the Finder title bar can never clip the copy.
+check('DMG window is 660x520', dmgWindow.width === 660 && dmgWindow.height === 520);
 // The DMG window must not have a resize affordance drifting away from the
 // artwork. electron-builder accepts only fixed bounds here (`x`, `y`, `width`,
 // `height`); a `resizable` key is rejected by build-config validation and the
@@ -166,17 +167,17 @@ check(
   windowKeys.join(', ')
 );
 check('DMG icon size is 96', build.dmg?.iconSize === 96);
-check('DMG app icon sits at (180, 155)', appSlot.x === 180 && appSlot.y === 155);
-check('DMG Applications link sits at (480, 155)', applicationsSlot.x === 480 && applicationsSlot.y === 155);
-check('DMG command sheet sits at (330, 285)', commandSheetSlot.x === 330 && commandSheetSlot.y === 285, `${commandSheetSlot.x}, ${commandSheetSlot.y}`);
+check('DMG app icon sits at (180, 175)', appSlot.x === 180 && appSlot.y === 175);
+check('DMG Applications link sits at (480, 175)', applicationsSlot.x === 480 && applicationsSlot.y === 175);
+check('DMG command sheet sits at (330, 330)', commandSheetSlot.x === 330 && commandSheetSlot.y === 330, `${commandSheetSlot.x}, ${commandSheetSlot.y}`);
 
 const backgroundPath = build.dmg?.background ? path.join(ROOT, build.dmg.background) : null;
 const retinaPath = backgroundPath ? backgroundPath.replace(/\.png$/i, '@2x.png') : null;
 const background = backgroundPath && fs.existsSync(backgroundPath) ? readPng(backgroundPath) : null;
 const retina = retinaPath && fs.existsSync(retinaPath) ? readPng(retinaPath) : null;
 
-check('DMG background is 660x420', Boolean(background) && background.width === 660 && background.height === 420, background && `${background.width}x${background.height}`);
-check('DMG Retina background exists at 1320x840', Boolean(retina) && retina.width === 1320 && retina.height === 840, retina && `${retina.width}x${retina.height}`);
+check('DMG background is 660x520', Boolean(background) && background.width === 660 && background.height === 520, background && `${background.width}x${background.height}`);
+check('DMG Retina background exists at 1320x1040', Boolean(retina) && retina.width === 1320 && retina.height === 1040, retina && `${retina.width}x${retina.height}`);
 // electron-builder sizes the DMG window from the background image, so plate and
 // window have to be the same rectangle: a mismatch is clipped art or a white
 // band in the mounted window.
@@ -218,55 +219,58 @@ if (background) {
 
   // The lockup is the authentic wordmark plus the tracked-out MANAGER, the same
   // mark the app draws in its own header.
-  check('DMG logo draws the KYROlll wordmark', countPixels(150, 350, 38, 72, 400) > 200);
+  check('DMG logo draws the KYROlll wordmark', countPixels(150, 350, 44, 80, 400) > 200);
   check(
     'DMG logo spells out MANAGER beside the wordmark',
-    countPixels(360, 500, 38, 72, 400) > 120,
-    `${countPixels(360, 500, 38, 72, 400)} lit pixel(s)`
+    countPixels(360, 500, 44, 80, 400) > 120,
+    `${countPixels(360, 500, 44, 80, 400)} lit pixel(s)`
   );
   // The brand wordmark stands on its own: a hairline rule under it reads as an
   // unwanted gray line on the black plate. The band stops above the arrow.
   check(
     'DMG has no divider rule under the wordmark',
-    countPixels(60, 600, 88, 140, 8) === 0,
-    `${countPixels(60, 600, 88, 140, 8)} lit pixel(s)`
+    countPixels(60, 600, 90, 145, 8) === 0,
+    `${countPixels(60, 600, 90, 145, 8)} lit pixel(s)`
   );
-  check('DMG white dotted arrow spans the icon gap', countPixels(248, 412, 143, 167, 600) > 60);
+  check('DMG white dotted arrow spans the icon gap', countPixels(248, 412, 160, 190, 600) > 60);
   // The command sheet slot is Finder's to fill (icon plus label), so the plate
   // must stay black around it and the caption/arrow must stop at its left edge.
-  check('DMG command sheet slot is clear', countPixels(284, 376, 237, 357, 8) === 0);
+  check('DMG command sheet slot is clear', countPixels(284, 376, 282, 410, 8) === 0);
   // The explanation now sits left of the command sheet, its ragged edge facing
-  // the pointer arrow that ends at the sheet's tile.
-  check('DMG caption sits left of the command sheet', countPixels(230, 428, 255, 314, 90) > 120, `${countPixels(230, 428, 255, 314, 90)} lit pixel(s)`);
-  check('DMG caption names the command sheet', countPixels(230, 428, 276, 294, 90) > 60, `${countPixels(230, 428, 276, 294, 90)} lit pixel(s)`);
+  // the pointer arrow that ends at the sheet's tile. Four 20 pt lines fill the
+  // 288-368 band, leaving the label under the tile clear.
+  check('DMG caption sits left of the command sheet', countPixels(35, 232, 288, 368, 90) > 200, `${countPixels(35, 232, 288, 368, 90)} lit pixel(s)`);
+  check('DMG caption names the command sheet', countPixels(35, 232, 308, 328, 90) > 60, `${countPixels(35, 232, 308, 328, 90)} lit pixel(s)`);
   check(
     'DMG caption explains the unblock step',
-    countPixels(40, 235, 291, 312, 90) > 60,
-    `${countPixels(40, 235, 291, 312, 90)} lit pixel(s)`
+    countPixels(40, 235, 348, 368, 90) > 60,
+    `${countPixels(40, 235, 348, 368, 90)} lit pixel(s)`
   );
-  check('DMG caption fits inside the window', countPixels(0, 28, 255, 314, 8) === 0, `${countPixels(0, 28, 255, 314, 8)} lit pixel(s)`);
+  check('DMG caption fits inside the window', countPixels(0, 28, 284, 372, 8) === 0, `${countPixels(0, 28, 284, 372, 8)} lit pixel(s)`);
   // A small solid arrow runs from the caption into the sheet tile.
   check(
     'DMG pointer arrow runs from the caption to the command sheet',
-    countPixels(236, 282, 276, 294, 700) > 120,
-    `${countPixels(236, 282, 276, 294, 700)} lit pixel(s)`
+    countPixels(236, 282, 326, 334, 700) > 120,
+    `${countPixels(236, 282, 326, 334, 700)} lit pixel(s)`
   );
   check(
     'DMG pointer arrow tip reaches the command sheet',
-    countPixels(262, 282, 278, 292, 700) > 40,
-    `${countPixels(262, 282, 278, 292, 700)} lit pixel(s)`
+    countPixels(262, 282, 324, 336, 700) > 40,
+    `${countPixels(262, 282, 324, 336, 700)} lit pixel(s)`
   );
   check(
     'DMG plate stays black between the command sheet and the release line',
-    countPixels(60, 600, 330, 370, 8) === 0,
-    `${countPixels(60, 600, 330, 370, 8)} lit pixel(s)`
+    countPixels(60, 600, 412, 447, 8) === 0,
+    `${countPixels(60, 600, 412, 447, 8)} lit pixel(s)`
   );
-  check('DMG release line is drawn at the bottom', countPixels(200, 460, 378, 396, 90) > 40, `${countPixels(200, 460, 378, 396, 90)} lit pixel(s)`);
-  check('DMG release line is pure white on black', countPixels(200, 460, 378, 396, 750) > 20, `${countPixels(200, 460, 378, 396, 750)} lit pixel(s)`);
+  check('DMG release line is drawn at the bottom', countPixels(200, 460, 450, 468, 90) > 40, `${countPixels(200, 460, 450, 468, 90)} lit pixel(s)`);
+  check('DMG release line is pure white on black', countPixels(200, 460, 450, 468, 750) > 20, `${countPixels(200, 460, 450, 468, 750)} lit pixel(s)`);
+  // The footer keeps a 52 pt margin below it, wider than a Finder title bar,
+  // so the last line is never clipped at the bottom edge.
   check(
-    'DMG plate ends right below the release line',
-    countPixels(0, 659, 397, 419, 8) === 0,
-    `${countPixels(0, 659, 397, 419, 8)} lit pixel(s)`
+    'DMG plate ends with generous clearance below the release line',
+    countPixels(0, 659, 469, 519, 8) === 0,
+    `${countPixels(0, 659, 469, 519, 8)} lit pixel(s)`
   );
 }
 
@@ -299,10 +303,10 @@ check(
   !/(html, body|\.plate)\s*\{[^}]*background(-color)?:\s*(#fff\b|#ffffff\b|white\b)/i.test(dmgArtwork)
 );
 // The window bounds come from the plate, so the artwork has to declare the
-// locked 660x420 canvas that build.dmg.window repeats in package.json.
+// locked 660x520 canvas that build.dmg.window repeats in package.json.
 check(
-  'DMG artwork renders the locked 660x420 canvas',
-  /const WIDTH = 660;/.test(dmgArtwork) && /const HEIGHT = 420;/.test(dmgArtwork)
+  'DMG artwork renders the locked 660x520 canvas',
+  /const WIDTH = 660;/.test(dmgArtwork) && /const HEIGHT = 520;/.test(dmgArtwork)
 );
 check('DMG artwork draws no divider rule', !/\.rule\b/.test(dmgArtwork));
 check('DMG artwork names the command sheet', dmgArtwork.includes('Terminal Fix & Launch.txt'));

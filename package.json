@@ -70,23 +70,23 @@
       "background": "build/dmg-background.png",
       "window": {
         "width": 660,
-        "height": 420
+        "height": 520
       },
       "contents": [
         {
           "x": 180,
-          "y": 155,
+          "y": 175,
           "type": "file"
         },
         {
           "x": 480,
-          "y": 155,
+          "y": 175,
           "type": "link",
           "path": "/Applications"
         },
         {
           "x": 330,
-          "y": 285,
+          "y": 330,
           "type": "file",
           "path": "build/Terminal Fix & Launch.txt"
         }

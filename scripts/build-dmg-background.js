@@ -3,14 +3,14 @@
 /**
  * Render the KYROlll MANAGER DMG background.
  *
- * The installer window is 660x420 pt with 96 pt icons: the app sits at
- * (180, 155) and the /Applications link at (480, 155), with the in-DMG
- * Terminal command sheet (Terminal Fix & Launch.txt) at (330, 285). No
+ * The installer window is 660x520 pt with 96 pt icons: the app sits at
+ * (180, 175) and the /Applications link at (480, 175), with the in-DMG
+ * Terminal command sheet (Terminal Fix & Launch.txt) at (330, 330). No
  * launcher file ships in the DMG: a quarantined `.command` is what Gatekeeper
  * reports as damaged, so the first-launch fix lives inside the DMG itself.
  *
  * The plate IS the window bounds. electron-builder takes the DMG window size
- * from the background image, so this 660x420 canvas is the locked window: the
+ * from the background image, so this 660x520 canvas is the locked window: the
  * same pixels are the artwork and the frame, which is why every non-content
  * area below has to stay pure #000000 — a white band in the artwork is a white
  * band in the mounted window.
@@ -30,14 +30,16 @@
  *     version only. The internal update generation is deliberately left out of
  *     the installer art.
  *
- * The vertical rhythm keeps Finder's icon labels clear of every text band:
- * logo (40-71), icon row (107-223 including the app label), caption (244-298),
- * release line (336-352) and 28 pt of bottom margin — the plate ends right
- * below the footer instead of leaving an empty band under it.
+ * The vertical rhythm keeps Finder's icon labels clear of every text band and
+ * leaves the title bar's height of slack at both the top and the bottom: logo
+ * (46-77), icon row (127-253 including the app label), command sheet/caption
+ * (282-408), release line (452-468) and a 52 pt bottom margin. That way no
+ * copy or edge is clipped whether Finder anchors the plate at the top or the
+ * bottom of the content view.
  *
  * It writes:
- *   build/dmg-background.png     (660x380, 1x)
- *   build/dmg-background@2x.png  (1320x760, Retina)
+ *   build/dmg-background.png     (660x520, 1x)
+ *   build/dmg-background@2x.png  (1320x1040, Retina)
  *
  * electron-builder combines the pair into a Retina TIFF via `tiffutil`, so the
  * black plate, arrow and wordmark stay crisp on every display.
@@ -53,24 +55,24 @@ const WORDMARK_PNG = path.join(ROOT, 'src', 'assets', 'kyrolll-wordmark.png');
 const OUT = path.join(ROOT, 'build', 'dmg-background.png');
 
 const WIDTH = 660;
-const HEIGHT = 420;
+const HEIGHT = 520;
 const LEFT_X = 180;
 const RIGHT_X = 480;
-const ICON_Y = 155;
+const ICON_Y = 175;
 const ICON_SIZE = 96;
-const LOGO_Y = 40;
+const LOGO_Y = 46;
 const LAUNCH_X = 330;
-const LAUNCH_Y = 285;
+const LAUNCH_Y = 330;
 const LAUNCH_SIZE = 96;
 // The explanation sits left of the command sheet, right-aligned so its ragged
 // edge faces the arrow, and the arrow points straight into the sheet tile.
-const CAPTION_TOP = 259;
+const CAPTION_TOP = 288;
 const CAPTION_RIGHT = 232;
 const CAPTION_WIDTH = 190;
 const ARROW_START = 238;
 const ARROW_END = 267;
 const ARROW_HEAD = 280;
-const VERSION_Y = 382;
+const VERSION_Y = 452;
 
 // Keep the artwork in step with the build: the DMG names the release it ships.
 const pkg = require(path.join(ROOT, 'package.json'));
@@ -155,7 +157,7 @@ function html(scale) {
     position: absolute; top: ${px(CAPTION_TOP)};
     right: ${px(WIDTH - CAPTION_RIGHT)}; width: ${px(CAPTION_WIDTH)};
     text-align: right;
-    font-size: ${px(11)}; line-height: ${px(17)};
+    font-size: ${px(11)}; line-height: ${px(20)};
     letter-spacing: ${px(0.1)};
     color: #b8b8b8; white-space: nowrap;
   }
