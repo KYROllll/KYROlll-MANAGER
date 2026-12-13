@@ -1,11 +1,11 @@
 {
   "schemaVersion": 2,
-  "updatedAt": "2026-12-12T21:07:44Z",
+  "updatedAt": "2026-12-13T02:06:30Z",
   "channel": "stable",
   "app": {
     "name": "KYROlll MANAGER",
-    "latestVersion": "1.0.19",
-    "updateNumber": 19,
+    "latestVersion": "1.0.20",
+    "updateNumber": 20,
     "releasedAt": "2026-12-01",
     "releaseNotes": [
       "App updates carry an explicit update number compared against the installed build",
@@ -17,19 +17,19 @@
     ],
     "downloads": {
       "macArm64": {
-        "url": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest/download/KYROlll-MANAGER-1.0.19-arm64.dmg",
-        "size": 127166945,
-        "sha256": "13f5cd80b110ec0796765d5ac389d1aac9b57f772697935be32f6ee206980bdb"
+        "url": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest/download/KYROlll-MANAGER-1.0.20-arm64.dmg",
+        "size": 127166882,
+        "sha256": "ae05ccabdb2cdfb16aa3c355b22fb820fcb850fd74aedd01da3c6bfc76ffbe1a"
       },
       "macIntel": {
-        "url": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest/download/KYROlll-MANAGER-1.0.19-x64.dmg",
-        "size": 131779112,
-        "sha256": "d92a1ebd1cd6b6af32b257f88ca72617dbd8be4df327854d863eefdbf321d11a"
+        "url": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest/download/KYROlll-MANAGER-1.0.20-x64.dmg",
+        "size": 131776686,
+        "sha256": "d5a3a8c51ab81461b8f767ea7d7f59a6fd0e98c89525275aa217a599b6dd7c7b"
       },
       "win": {
-        "url": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest/download/KYROlll-MANAGER-Setup-1.0.19.exe",
-        "size": 114507848,
-        "sha256": "6f00021fc86c8e30df1f54f61a0f49fd3d90306e8f98a485e03895b1177257b6"
+        "url": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest/download/KYROlll-MANAGER-Setup-1.0.20.exe",
+        "size": 114507663,
+        "sha256": "8167cf2a887cac9944e306a75e01fe8f4037598189a8778663d7daf78fc8339f"
       }
     },
     "downloadPage": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest"
