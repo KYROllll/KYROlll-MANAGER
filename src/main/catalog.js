@@ -101,6 +101,11 @@ function appDownloadFor(downloads, platform = process.platform, arch = process.a
   return downloads[key] || null;
 }
 
+function normalizeTextList(value) {
+  if (!Array.isArray(value)) return [];
+  return value.map((line) => String(line).trim()).filter(Boolean);
+}
+
 function normalizeReleaseNotes(raw) {
   const notes = Array.isArray(raw.releaseNotes)
     ? raw.releaseNotes
@@ -109,7 +114,7 @@ function normalizeReleaseNotes(raw) {
       : Array.isArray(raw.changes)
         ? raw.changes
         : [];
-  return notes.map((line) => String(line)).filter(Boolean);
+  return normalizeTextList(notes);
 }
 
 function normalizePlugin(raw, index) {
@@ -142,6 +147,8 @@ function normalizePlugin(raw, index) {
     releaseNotes,
     // "changelog" is the same data under the name used by update UIs.
     changelog: releaseNotes,
+    features: normalizeTextList(raw.features),
+    platforms: normalizeTextList(raw.platforms),
     image: typeof raw.image === 'string' && raw.image.trim() ? raw.image.trim() : null,
     sku: typeof raw.sku === 'string' && raw.sku.trim() ? raw.sku.trim() : null,
     locked: Boolean(raw.locked),

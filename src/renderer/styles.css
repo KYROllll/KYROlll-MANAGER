@@ -2315,6 +2315,129 @@ body[data-platform="win"] .titlebar {
   box-shadow: 0 0 8px rgba(255, 122, 60, 0.7);
 }
 
+.card-preview,
+.detail-showcase,
+.unlock-modal-preview {
+  position: relative;
+}
+
+.lock-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  padding: clamp(16px, 4vw, 30px);
+  border-radius: inherit;
+  background:
+    radial-gradient(80% 70% at 50% 28%, #171717 0%, #060606 62%, #000 100%);
+  text-align: center;
+}
+
+.lock-overlay-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.lock-overlay-icon {
+  width: 18px;
+  height: auto;
+  color: #fff;
+}
+
+.lock-overlay-kicker {
+  font-family: var(--mono);
+  font-size: 7px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #6a6a6a;
+}
+
+.lock-overlay-state {
+  color: #fff;
+  font-family: var(--mono);
+  font-size: clamp(24px, 3.2vw, 40px);
+  font-weight: 700;
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+}
+
+.lock-overlay-countdown {
+  color: #fff;
+  font-family: var(--mono);
+  font-size: clamp(16px, 2vw, 24px);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.lock-overlay-note {
+  max-width: 30ch;
+  color: #6a6a6a;
+  font-family: var(--mono);
+  font-size: 7px;
+  line-height: 1.9;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.unlock-modal-preview .lock-overlay {
+  padding: 8px;
+}
+
+.unlock-modal-preview .lock-overlay-note,
+.unlock-modal-preview .lock-overlay-kicker {
+  display: none;
+}
+
+.unlock-modal-preview .lock-overlay-countdown {
+  font-size: 11px;
+}
+
+.card-features {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.card-features li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 8px;
+  line-height: 1.55;
+  letter-spacing: 0.08em;
+  color: var(--silver);
+}
+
+.card-features p {
+  margin: 0;
+}
+
+.feature-index {
+  flex: 0 0 auto;
+  color: #ff8b55;
+  font-size: 7px;
+  letter-spacing: 0.12em;
+}
+
+.detail-features {
+  gap: 10px;
+}
+
+.detail-features li {
+  font-size: 9px;
+  line-height: 1.7;
+}
+
 /* ---------- auto-unlock modal ---------- */
 
 .unlock-overlay {

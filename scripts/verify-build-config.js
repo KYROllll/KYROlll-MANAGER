@@ -715,6 +715,59 @@ check(
   )
 );
 
+console.log('kyrolll MELTDOWN release');
+const meltdownRaw = raw.plugins.find((entry) => entry.id === 'kyrolll-meltdown');
+const meltdownRepo = repositoryRaw?.plugins?.find((entry) => entry.id === 'kyrolll-meltdown');
+check('MELTDOWN is present in both catalogs', Boolean(meltdownRaw && meltdownRepo));
+check(
+  'MELTDOWN stays locked until 2026-12-25T00:00:00',
+  meltdownRaw?.locked === true &&
+    meltdownRepo?.locked === true &&
+    meltdownRaw?.unlockAt === '2026-12-25T00:00:00' &&
+    meltdownRepo?.unlockAt === '2026-12-25T00:00:00'
+);
+check(
+  'MELTDOWN timezone matches kyrolll.store',
+  meltdownRaw?.timezone === 'Asia/Jerusalem' && meltdownRepo?.timezone === 'Asia/Jerusalem',
+  `${meltdownRaw?.timezone} / ${meltdownRepo?.timezone}`
+);
+const meltdownImage = meltdownRaw?.image || '';
+const meltdownImagePath = path.resolve(ROOT, 'src', 'renderer', meltdownImage);
+check(
+  'MELTDOWN uses the real bundled JPEG artwork',
+  /kyrolll-meltdown-plugin\.jpg$/.test(meltdownImage) &&
+    fs.existsSync(meltdownImagePath) &&
+    fs.statSync(meltdownImagePath).size > 0,
+  meltdownImagePath
+);
+check(
+  'MELTDOWN storefront features are present',
+  Array.isArray(meltdownRaw?.features) && meltdownRaw.features.length === 3
+);
+const meltdownDownload = meltdownRepo?.downloads?.mac;
+const meltdownArchive = path.join(
+  ROOT,
+  'resources',
+  'plugins',
+  path.basename(meltdownDownload?.fallbackUrl || '')
+);
+check(
+  'MELTDOWN app-managed package is bundled and non-empty',
+  Boolean(meltdownDownload?.fallbackUrl) &&
+    fs.existsSync(meltdownArchive) &&
+    fs.statSync(meltdownArchive).size > 0,
+  meltdownArchive
+);
+check(
+  'MELTDOWN package size and checksum match the catalog',
+  Boolean(meltdownDownload?.size) &&
+    Boolean(meltdownDownload?.sha256) &&
+    fs.existsSync(meltdownArchive) &&
+    fs.statSync(meltdownArchive).size === meltdownDownload.size &&
+    crypto.createHash('sha256').update(fs.readFileSync(meltdownArchive)).digest('hex') ===
+      meltdownDownload.sha256
+);
+
 if (failures.length) {
   console.error(`\n${failures.length} build configuration check(s) failed.`);
   process.exitCode = 1;

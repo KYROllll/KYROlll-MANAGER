@@ -264,13 +264,20 @@ function formatCountdown(ms) {
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
   const pad = (value) => String(value).padStart(2, '0');
-  return days > 0
-    ? `${days}d ${pad(hours)}:${pad(minutes)}:${pad(seconds)}`
-    : `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+  return `${pad(days)}:${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
 }
 
 function lockCountdownText(lock) {
   return lock.locked ? `Unlocks in ${formatCountdown(lock.remainingMs)}` : 'Unlocked';
+}
+
+function formatLockActionLabel(lock) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(lock?.unlockAt || ''));
+  if (!match) return 'Locked';
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  const day = String(date.getUTCDate());
+  const month = date.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }).toUpperCase();
+  return `Locked until ${day} ${month} ${match[1]}`;
 }
 
 function formatUnlockDate(lock) {
@@ -278,6 +285,42 @@ function formatUnlockDate(lock) {
   if (lock.preview) return 'Preview unlock';
   const stamp = String(lock.unlockAt || '').replace('T', ' ');
   return `${stamp}${lock.timezone ? ` (${lock.timezone})` : ''}`;
+}
+
+function lockOverlayMarkup(plugin, lock) {
+  return `<div class="lock-overlay" role="status" aria-live="polite">
+    <span class="lock-overlay-badge">
+      <svg class="lock-overlay-icon" viewBox="0 0 10 12" aria-hidden="true" focusable="false"><path d="M2.5 5V3.6a2.5 2.5 0 0 1 5 0V5" fill="none" stroke="currentColor" stroke-width="1"/><rect x="1" y="5" width="8" height="6.2" rx=".6" fill="currentColor"/></svg>
+      <span class="lock-overlay-kicker">Plugin drop // Locked</span>
+      <strong class="lock-overlay-state">Locked</strong>
+      <span class="lock-overlay-countdown" data-countdown-for="${escapeHtml(plugin.id)}" data-countdown-format="clock">${escapeHtml(formatCountdown(lock.remainingMs))}</span>
+      <span class="lock-overlay-note">The artwork and release files appear the second the clock lands.</span>
+    </span>
+  </div>`;
+}
+
+function pluginImageSrc(plugin) {
+  return plugin?.image || plugin?.preview || '../assets/kyrolll-soul-plugin.png';
+}
+
+function pluginPreviewMarkup(plugin, lock, options = {}) {
+  const alt = options.alt || `${plugin?.name || 'Plug-in'} plug-in interface`;
+  if (lock?.locked) return lockOverlayMarkup(plugin, lock);
+  if (options.plain) {
+    return `<img src="${escapeHtml(pluginImageSrc(plugin))}" alt="${escapeHtml(alt)}" />`;
+  }
+  return tiltLayers(pluginImageSrc(plugin), alt);
+}
+
+function pluginKickerLabel(plugin) {
+  if (plugin?.featured) return 'Flagship plug-in';
+  if (plugin?.sku) return 'Plugin drop';
+  return 'Audio plug-in';
+}
+
+function pluginCategoryLabel(plugin) {
+  if (plugin?.sku) return 'Plugin drop';
+  return plugin?.featured ? 'Flagship' : 'Plugin';
 }
 
 function lockStrip(plugin, lock) {
@@ -293,7 +336,9 @@ function updateCountdownElements() {
     const plugin = (snapshot?.plugins || []).find((entry) => entry.id === element.dataset.countdownFor);
     const lock = releaseLockInfo(plugin);
     if (!lock) return;
-    const text = lockCountdownText(lock);
+    const text = element.dataset.countdownFormat === 'clock'
+      ? formatCountdown(lock.remainingMs)
+      : lockCountdownText(lock);
     if (element.textContent !== text) element.textContent = text;
   });
   const modalButton = $('#unlock-modal [data-action="unlock-install"]');
@@ -312,7 +357,7 @@ function ensureCountdownTimer() {
     return Boolean(lock && lock.locked);
   });
   if (needsTimer && !countdownTimer) {
-    countdownTimer = setInterval(tickCountdowns, 250);
+    countdownTimer = setInterval(tickCountdowns, 100);
   } else if (!needsTimer && countdownTimer) {
     clearInterval(countdownTimer);
     countdownTimer = null;
@@ -345,6 +390,13 @@ function tickCountdowns() {
   ensureCountdownTimer();
 }
 
+document.addEventListener('visibilitychange', () => {
+  if (countdownTimer && document.visibilityState === 'visible') tickCountdowns();
+});
+window.addEventListener('focus', () => {
+  if (countdownTimer) tickCountdowns();
+});
+
 function handleAutoUnlock(plugin) {
   const fresh = (snapshot?.plugins || []).find((entry) => entry.id === plugin.id) || plugin;
   const label = fresh.sku ? `${fresh.name} (${fresh.sku})` : fresh.name;
@@ -362,12 +414,11 @@ function renderUnlockModal() {
   const locked = Boolean(lock?.locked);
   const status = locked ? STATUS_LABELS.locked : STATUS_LABELS[plugin.status] || STATUS_LABELS['not-installed'];
   const actionDisabled = locked || !downloadFor(plugin)?.url;
-  const previewSrc = plugin.image || plugin.preview || '../assets/kyrolll-soul-plugin.png';
   const formats = pluginFormats(plugin).map((format) => `<span class="format-pill">${escapeHtml(format)}</span>`).join('');
   content.innerHTML = `
     <div class="unlock-modal-head">
-      <div class="unlock-modal-preview">
-        <img src="${escapeHtml(previewSrc)}" alt="${escapeHtml(plugin.name)} preview" />
+      <div class="unlock-modal-preview${locked ? ' is-locked' : ''}">
+        ${pluginPreviewMarkup(plugin, lock, { plain: true, alt: `${plugin.name} plug-in interface` })}
       </div>
       <div class="unlock-modal-meta">
         <p class="eyebrow">${locked ? 'Locked release' : 'Release unlocked'}${plugin.sku ? ` <span class="eyebrow-sep">/</span> ${escapeHtml(plugin.sku)}` : ''}</p>
@@ -394,7 +445,7 @@ function renderUnlockModal() {
     <div class="sheet-actions unlock-modal-actions">
       <button type="button" class="btn ghost" data-action="close-unlock-modal">Close</button>
       <button type="button" class="btn ghost" data-action="unlock-open-detail" data-plugin-id="${escapeHtml(plugin.id)}">View Release</button>
-      <button type="button" class="btn primary" data-action="unlock-install" data-plugin-id="${escapeHtml(plugin.id)}" ${actionDisabled ? 'disabled' : ''}>${escapeHtml(locked ? 'Locked' : actionLabel(plugin))}</button>
+      <button type="button" class="btn primary" data-action="unlock-install" data-plugin-id="${escapeHtml(plugin.id)}" ${actionDisabled ? 'disabled' : ''}>${escapeHtml(actionLabel(plugin))}</button>
     </div>`;
 }
 
@@ -870,7 +921,7 @@ async function openAppUpdate() {
 }
 
 function actionLabel(plugin) {
-  if (isPluginLocked(plugin)) return 'Locked';
+  if (isPluginLocked(plugin)) return formatLockActionLabel(releaseLockInfo(plugin));
   if (!downloadFor(plugin)?.url) return 'Unavailable';
   if (plugin.status === 'update-available') return 'Update';
   if (plugin.status === 'installed') return 'Reinstall';
@@ -928,7 +979,7 @@ function renderCard(plugin) {
     platformLabel(),
   ].filter(Boolean);
 
-  const removeButton = installed
+  const removeButton = installed && !locked
     ? `<button
             type="button"
             class="btn small ghost danger"
@@ -938,15 +989,22 @@ function renderCard(plugin) {
           >Remove</button>`
     : '';
 
-  const previewSrc = plugin.image || plugin.preview || '../assets/kyrolll-soul-plugin.png';
+  const features = Array.isArray(plugin.features) && plugin.features.length
+    ? `<ul class="card-features">${plugin.features
+        .map(
+          (feature, index) =>
+            `<li><span class="feature-index">${String(index + 1).padStart(2, '0')}</span><p>${brandTitle(feature)}</p></li>`
+        )
+        .join('')}</ul>`
+    : '';
   const kickerFormats = formatList(pluginFormats(plugin));
   return `
     <article class="plugin-card${isFeatured ? ' featured' : ''}${isUpdate ? ' update-card' : ''}${lock ? ' locked-card' : ''}${locked ? ' is-locked' : ''}" data-action="open-detail" data-plugin-id="${escapeHtml(plugin.id)}" data-plugin="${escapeHtml(plugin.id)}" title="Open ${escapeHtml(plugin.name)} details">
-      <div class="card-preview" data-tilt>
-        ${tiltLayers(previewSrc)}
+      <div class="card-preview${locked ? ' is-locked' : ''}"${locked ? '' : ' data-tilt'}>
+        ${pluginPreviewMarkup(plugin, lock, { alt: `${plugin.name} plug-in interface` })}
       </div>
       <p class="card-kicker">
-        <span>${isFeatured ? 'Flagship plug-in' : 'Audio plug-in'}</span>
+        <span>${pluginKickerLabel(plugin)}</span>
         ${kickerFormats ? `<span class="card-kicker-sep">/</span><span>${escapeHtml(kickerFormats)}</span>` : ''}
       </p>
       <div class="card-top">
@@ -959,6 +1017,7 @@ function renderCard(plugin) {
       </div>
       ${plugin.tagline ? `<p class="tagline">${brandTitle(plugin.tagline)}</p>` : ''}
       ${plugin.description ? `<p class="description">${brandTitle(plugin.description)}</p>` : ''}
+      ${features}
       ${notes}
       ${lockStrip(plugin, lock)}
       <div class="card-foot">
@@ -1071,19 +1130,33 @@ function renderDetail(pluginId) {
     ? `<div class="detail-row detail-row--stack"><span class="detail-label">Identifier</span><span class="detail-value detail-value--code">${escapeHtml(plugin.identifier)}</span></div>`
     : '';
   const changelogTitle = isUpdate ? `Release notes · ${versionDelta(plugin)}` : 'Release notes';
-  const uninstallButton = installed
+  const uninstallButton = installed && !locked
     ? `<button type="button" class="btn ghost danger" data-action="uninstall" data-plugin-id="${escapeHtml(plugin.id)}">Uninstall</button>`
     : '';
-
-  const previewSrc = plugin.image || plugin.preview || '../assets/kyrolll-soul-plugin.png';
+  const featuresBlock = Array.isArray(plugin.features) && plugin.features.length
+    ? `<section class="detail-block">
+         <h3 class="detail-section-title">Features</h3>
+         <ul class="card-features detail-features">${plugin.features
+           .map(
+             (feature, index) =>
+               `<li><span class="feature-index">${String(index + 1).padStart(2, '0')}</span><p>${brandTitle(feature)}</p></li>`
+           )
+           .join('')}</ul>
+       </section>`
+    : '';
+  const platforms = Array.isArray(plugin.platforms) && plugin.platforms.length
+    ? `<div class="detail-row"><span class="detail-label">Platforms</span><span class="formats">${plugin.platforms
+        .map((platform) => `<span class="format-pill">${escapeHtml(platform)}</span>`)
+        .join('')}</span></div>`
+    : '';
   const kickerFormats = formatList(pluginFormats(plugin));
   $('#detail-content').innerHTML = `
     <div class="detail-head">
-      <div class="detail-showcase" data-tilt>
-        ${tiltLayers(previewSrc)}
+      <div class="detail-showcase${locked ? ' is-locked' : ''}"${locked ? '' : ' data-tilt'}>
+        ${pluginPreviewMarkup(plugin, lock, { alt: `${plugin.name} plug-in interface` })}
       </div>
       <div class="detail-meta">
-        <p class="eyebrow">${wordmark('brand-wordmark-img--eyebrow')} <span class="eyebrow-sep">/</span> ${escapeHtml(plugin.featured ? 'Flagship' : 'Plugin')}${kickerFormats ? ` <span class="eyebrow-sep">/</span> ${escapeHtml(kickerFormats)}` : ''}${plugin.sku ? ` <span class="eyebrow-sep">/</span> ${escapeHtml(plugin.sku)}` : ''}</p>
+        <p class="eyebrow">${wordmark('brand-wordmark-img--eyebrow')} <span class="eyebrow-sep">/</span> ${escapeHtml(pluginCategoryLabel(plugin))}${kickerFormats ? ` <span class="eyebrow-sep">/</span> ${escapeHtml(kickerFormats)}` : ''}${plugin.sku ? ` <span class="eyebrow-sep">/</span> ${escapeHtml(plugin.sku)}` : ''}</p>
         <h2 class="detail-name">${brandTitle(plugin.name)}</h2>
         <p class="detail-tagline">${brandTitle(plugin.tagline || '')}</p>
         <div class="detail-head-actions">
@@ -1100,6 +1173,7 @@ function renderDetail(pluginId) {
           <h3 class="detail-section-title">Overview</h3>
           <p class="detail-description">${brandTitle(plugin.description || 'No overview has been published for this plug-in yet.')}</p>
         </section>
+        ${featuresBlock}
         <section class="detail-block">
           <h3 class="detail-section-title">${escapeHtml(changelogTitle)}</h3>
           ${notes}
@@ -1114,6 +1188,7 @@ function renderDetail(pluginId) {
           ${lock ? `<div class="detail-row"><span class="detail-label">Unlocks</span><span class="detail-value">${escapeHtml(formatUnlockDate(lock))}</span></div>` : ''}
           <div class="detail-row"><span class="detail-label">Status</span><span class="status ${status.className}"><span class="status-dot"></span>${status.text}</span></div>
           <div class="detail-row"><span class="detail-label">Formats</span><span class="formats">${formats}</span></div>
+          ${platforms}
           <div class="detail-row"><span class="detail-label">Platform</span><span class="detail-value">${escapeHtml(platformLabel())}</span></div>
           ${plugin.size ? `<div class="detail-row"><span class="detail-label">Size</span><span class="detail-value">${escapeHtml(formatSize(plugin.size))}</span></div>` : ''}
           ${plugin.releasedAt ? `<div class="detail-row"><span class="detail-label">Released</span><span class="detail-value">${escapeHtml(formatDate(plugin.releasedAt))}</span></div>` : ''}

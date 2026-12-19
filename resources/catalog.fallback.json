@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "updatedAt": "2026-12-19T06:20:29Z",
+  "updatedAt": "2026-12-19T09:30:00Z",
   "channel": "stable",
   "app": {
     "name": "kyrolll MANAGER",
@@ -73,8 +73,8 @@
       "name": "kyrolll MELTDOWN",
       "sku": "MT-201",
       "version": "1.0.0",
-      "tagline": "Thermal saturation for the edge of the mix.",
-      "description": "A locked release from the kyrolll lab: molten tape saturation, aggressive harmonic drive and a heat-soaked low end. Unlocks on the launch date — the preview, specs and live countdown are visible now, while checkout and download stay disabled until the timer reaches zero.",
+      "tagline": "Thermal circuit melter.",
+      "description": "Feed audio into a heat-driven circuit and watch core temp climb: pitch droops under sag, transients melt into a liquid smear, the clock corrodes and a resonant char stage colours the sound.",
       "identifier": "store.kyrolll.meltdown",
       "formats": [
         "AU",
@@ -84,22 +84,34 @@
       "releasedAt": "2026-12-25",
       "locked": true,
       "unlockAt": "2026-12-25T00:00:00",
-      "timezone": "UTC",
+      "timezone": "Asia/Jerusalem",
       "downloads": {
         "mac": {
           "url": "https://raw.githubusercontent.com/KYROllll/kyrolll-MANAGER/main/resources/plugins/kyrolll-meltdown-1.0.0-mac.zip",
-          "fallbackUrl": "app://plugins/kyrolll-meltdown-1.0.0-mac.zip"
+          "fallbackUrl": "app://plugins/kyrolll-meltdown-1.0.0-mac.zip",
+          "sha256": "baf77e4a55270b836c6cc1bdb7d33bbdd5eb8e6bf5143e4cbc4ff73d29a6dab3",
+          "size": 16243946
         }
       },
       "releaseNotes": [
-        "Locked launch release — unlocks automatically on 2026-12-25 at 00:00:00 (configured timezone)",
-        "Preview, specs and live countdown are visible before launch",
-        "Checkout and download stay disabled until the countdown reaches zero",
-        "Unlocks in place and opens the release automatically the moment the timer ends"
+        "Thermal circuit melter: 4X oversampled SAG, SMEAR, CORROSION and CHAR — WARM, LIQUID and CRITICAL modes",
+        "Thermal CORE TEMP porthole, EMBER vents, OVERLOAD surge and true bypass",
+        "Plug-in state survives save and reload; 0% MIX is bit-exact dry",
+        "Ships the real kyrolll MELTDOWN plug-in for macOS universal (Apple Silicon + Intel) as Audio Unit and VST3",
+        "Unlocks automatically on 2026-12-25 at 00:00 (Asia/Jerusalem) — artwork and install action appear at zero"
       ],
-      "image": "../assets/kyrolll-meltdown-plugin.svg",
+      "image": "../assets/kyrolll-meltdown-plugin.jpg",
       "order": 2,
-      "crossPlatform": false
+      "crossPlatform": false,
+      "platforms": [
+        "MACOS UNIVERSAL",
+        "WINDOWS X64"
+      ],
+      "features": [
+        "4X OVERSAMPLED SAG, SMEAR, CORROSION AND CHAR — WARM, LIQUID AND CRITICAL MODES.",
+        "THERMAL CORE TEMP PORTHOLE, EMBER VENTS, OVERLOAD SURGE AND TRUE BYPASS.",
+        "PLUG-IN STATE SURVIVES SAVE AND RELOAD; 0% MIX IS BIT-EXACT DRY."
+      ]
     }
   ]
 }
