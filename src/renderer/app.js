@@ -19,6 +19,7 @@ const STATUS_LABELS = {
   'not-installed': { text: 'Not Installed', className: '' },
   installed: { text: 'Installed', className: 'installed' },
   'update-available': { text: 'UPDATE AVAILABLE', className: 'update' },
+  locked: { text: 'Locked', className: 'locked' },
 };
 
 let snapshot = null;
@@ -35,6 +36,10 @@ const notifiedAppUpdates = new Set();
 const notifiedPluginSync = new Set();
 let pluginSyncProgress = null;
 let dismissedPluginSync = null;
+let countdownTimer = null;
+let unlockModalPluginId = null;
+const trackedLockedPlugins = new Set();
+const triggeredUnlocks = new Set();
 
 /* An app release is identified by version + explicit update number, so a
    re-released build with the same version string is still a new update. */
@@ -232,6 +237,182 @@ function versionDelta(plugin) {
 
 function isInstalled(plugin) {
   return Boolean(plugin) && plugin.status !== 'not-installed';
+}
+
+/* ---------- release lock & live countdown ---------- */
+
+function releaseLockInfo(plugin) {
+  const lock = plugin?.releaseLock;
+  if (!lock || !Number.isFinite(lock.unlockAtMs)) return null;
+  const remainingMs = Math.max(0, lock.unlockAtMs - Date.now());
+  return { ...lock, remainingMs, locked: remainingMs > 0 };
+}
+
+function isPluginLocked(plugin) {
+  return Boolean(releaseLockInfo(plugin)?.locked);
+}
+
+function pluginLockKey(plugin) {
+  const lock = releaseLockInfo(plugin);
+  return lock ? `${plugin.id}@${lock.unlockAtMs}` : '';
+}
+
+function formatCountdown(ms) {
+  const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  const pad = (value) => String(value).padStart(2, '0');
+  return days > 0
+    ? `${days}d ${pad(hours)}:${pad(minutes)}:${pad(seconds)}`
+    : `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+}
+
+function lockCountdownText(lock) {
+  return lock.locked ? `Unlocks in ${formatCountdown(lock.remainingMs)}` : 'Unlocked';
+}
+
+function formatUnlockDate(lock) {
+  if (!lock) return '';
+  if (lock.preview) return 'Preview unlock';
+  const stamp = String(lock.unlockAt || '').replace('T', ' ');
+  return `${stamp}${lock.timezone ? ` (${lock.timezone})` : ''}`;
+}
+
+function lockStrip(plugin, lock) {
+  if (!lock) return '';
+  return `<div class="lock-strip${lock.locked ? '' : ' is-unlocked'}">
+    <span class="lock-label">${lock.locked ? 'Locked release' : 'Release unlocked'}</span>
+    <span class="lock-countdown" data-countdown-for="${escapeHtml(plugin.id)}"${lock.locked ? '' : ''}>${escapeHtml(lockCountdownText(lock))}</span>
+  </div>`;
+}
+
+function updateCountdownElements() {
+  document.querySelectorAll('[data-countdown-for]').forEach((element) => {
+    const plugin = (snapshot?.plugins || []).find((entry) => entry.id === element.dataset.countdownFor);
+    const lock = releaseLockInfo(plugin);
+    if (!lock) return;
+    const text = lockCountdownText(lock);
+    if (element.textContent !== text) element.textContent = text;
+  });
+  const modalButton = $('#unlock-modal [data-action="unlock-install"]');
+  if (modalButton && unlockModalPluginId) {
+    const plugin = (snapshot?.plugins || []).find((entry) => entry.id === unlockModalPluginId);
+    const lock = releaseLockInfo(plugin);
+    if (lock && plugin && modalButton.disabled !== lock.locked) {
+      renderUnlockModal();
+    }
+  }
+}
+
+function ensureCountdownTimer() {
+  const needsTimer = (snapshot?.plugins || []).some((plugin) => {
+    const lock = releaseLockInfo(plugin);
+    return Boolean(lock && lock.locked);
+  });
+  if (needsTimer && !countdownTimer) {
+    countdownTimer = setInterval(tickCountdowns, 250);
+  } else if (!needsTimer && countdownTimer) {
+    clearInterval(countdownTimer);
+    countdownTimer = null;
+  }
+}
+
+function tickCountdowns() {
+  let changed = false;
+  const unlockedNow = [];
+  for (const plugin of snapshot?.plugins || []) {
+    const lock = releaseLockInfo(plugin);
+    if (!lock) continue;
+    const key = pluginLockKey(plugin);
+    if (lock.locked) {
+      trackedLockedPlugins.add(key);
+      continue;
+    }
+    if (trackedLockedPlugins.has(key) && !triggeredUnlocks.has(key)) {
+      triggeredUnlocks.add(key);
+      unlockedNow.push(plugin);
+      changed = true;
+    }
+  }
+  if (changed) {
+    render();
+    for (const plugin of unlockedNow) handleAutoUnlock(plugin);
+  } else {
+    updateCountdownElements();
+  }
+  ensureCountdownTimer();
+}
+
+function handleAutoUnlock(plugin) {
+  const fresh = (snapshot?.plugins || []).find((entry) => entry.id === plugin.id) || plugin;
+  const label = fresh.sku ? `${fresh.name} (${fresh.sku})` : fresh.name;
+  showToast(`${label} is unlocked.`);
+  openUnlockModal(fresh.id);
+}
+
+function renderUnlockModal() {
+  const overlay = $('#unlock-modal');
+  const content = $('#unlock-modal-content');
+  if (!overlay || !content || !unlockModalPluginId) return;
+  const plugin = (snapshot?.plugins || []).find((entry) => entry.id === unlockModalPluginId);
+  if (!plugin) return;
+  const lock = releaseLockInfo(plugin);
+  const locked = Boolean(lock?.locked);
+  const status = locked ? STATUS_LABELS.locked : STATUS_LABELS[plugin.status] || STATUS_LABELS['not-installed'];
+  const actionDisabled = locked || !downloadFor(plugin)?.url;
+  const previewSrc = plugin.image || plugin.preview || '../assets/kyrolll-soul-plugin.png';
+  const formats = pluginFormats(plugin).map((format) => `<span class="format-pill">${escapeHtml(format)}</span>`).join('');
+  content.innerHTML = `
+    <div class="unlock-modal-head">
+      <div class="unlock-modal-preview">
+        <img src="${escapeHtml(previewSrc)}" alt="${escapeHtml(plugin.name)} preview" />
+      </div>
+      <div class="unlock-modal-meta">
+        <p class="eyebrow">${locked ? 'Locked release' : 'Release unlocked'}${plugin.sku ? ` <span class="eyebrow-sep">/</span> ${escapeHtml(plugin.sku)}` : ''}</p>
+        <h2 id="unlock-modal-title">${brandTitle(plugin.name)}</h2>
+        <p class="unlock-modal-tagline">${brandTitle(plugin.tagline || '')}</p>
+        <div class="unlock-modal-status">
+          <span class="status ${status.className}"><span class="status-dot"></span>${status.text}</span>
+          <span class="detail-version">v${escapeHtml(plugin.version)}</span>
+        </div>
+        ${lock ? `<p class="unlock-modal-countdown" data-countdown-for="${escapeHtml(plugin.id)}">${escapeHtml(lockCountdownText(lock))}</p>` : ''}
+      </div>
+    </div>
+    <div class="unlock-modal-body">
+      <p class="detail-description">${brandTitle(plugin.description || '')}</p>
+      <div class="spec-list">
+        ${plugin.sku ? `<div class="detail-row"><span class="detail-label">Product code</span><span class="detail-value">${escapeHtml(plugin.sku)}</span></div>` : ''}
+        <div class="detail-row"><span class="detail-label">Version</span><span class="detail-value">v${escapeHtml(plugin.version)}</span></div>
+        <div class="detail-row"><span class="detail-label">Formats</span><span class="formats">${formats}</span></div>
+        <div class="detail-row"><span class="detail-label">Status</span><span class="status ${status.className}"><span class="status-dot"></span>${status.text}</span></div>
+        ${lock ? `<div class="detail-row"><span class="detail-label">Unlocks</span><span class="detail-value">${escapeHtml(formatUnlockDate(lock))}</span></div>` : ''}
+        ${plugin.identifier ? `<div class="detail-row"><span class="detail-label">Identifier</span><span class="detail-value detail-value--code">${escapeHtml(plugin.identifier)}</span></div>` : ''}
+      </div>
+    </div>
+    <div class="sheet-actions unlock-modal-actions">
+      <button type="button" class="btn ghost" data-action="close-unlock-modal">Close</button>
+      <button type="button" class="btn ghost" data-action="unlock-open-detail" data-plugin-id="${escapeHtml(plugin.id)}">View Release</button>
+      <button type="button" class="btn primary" data-action="unlock-install" data-plugin-id="${escapeHtml(plugin.id)}" ${actionDisabled ? 'disabled' : ''}>${escapeHtml(locked ? 'Locked' : actionLabel(plugin))}</button>
+    </div>`;
+}
+
+function openUnlockModal(pluginId) {
+  unlockModalPluginId = pluginId;
+  renderUnlockModal();
+  const overlay = $('#unlock-modal');
+  if (!overlay) return;
+  overlay.hidden = false;
+  document.body.style.overflow = 'hidden';
+  overlay.querySelector('[data-action="unlock-install"]')?.focus();
+}
+
+function closeUnlockModal() {
+  const overlay = $('#unlock-modal');
+  if (overlay) overlay.hidden = true;
+  unlockModalPluginId = null;
+  if ($('#overlay')?.hidden !== false) document.body.style.overflow = '';
 }
 
 function pluginFormats(plugin) {
@@ -689,6 +870,7 @@ async function openAppUpdate() {
 }
 
 function actionLabel(plugin) {
+  if (isPluginLocked(plugin)) return 'Locked';
   if (!downloadFor(plugin)?.url) return 'Unavailable';
   if (plugin.status === 'update-available') return 'Update';
   if (plugin.status === 'installed') return 'Reinstall';
@@ -716,11 +898,13 @@ function tiltLayers(src, alt = '') {
 }
 
 function renderCard(plugin) {
-  const status = STATUS_LABELS[plugin.status] || STATUS_LABELS['not-installed'];
+  const lock = releaseLockInfo(plugin);
+  const locked = Boolean(lock?.locked);
+  const status = locked ? STATUS_LABELS.locked : STATUS_LABELS[plugin.status] || STATUS_LABELS['not-installed'];
   const isFeatured = Boolean(plugin.featured);
   const isUpdate = plugin.status === 'update-available';
   const installed = isInstalled(plugin);
-  const actionDisabled = !downloadFor(plugin)?.url;
+  const actionDisabled = locked || !downloadFor(plugin)?.url;
   const actionClass = isUpdate ? 'primary' : plugin.status === 'installed' ? 'ghost' : 'primary';
   const notes = releaseNotesBlock(plugin, isUpdate ? `Changelog · ${versionDelta(plugin)}` : `What's new in ${plugin.version}`);
 
@@ -736,6 +920,8 @@ function renderCard(plugin) {
     : `<span class="version-chip">v${escapeHtml(plugin.version)}</span>`;
 
   const metaBits = [
+    plugin.sku || '',
+    locked && lock ? `Unlocks ${formatUnlockDate(lock)}` : '',
     versionDelta(plugin),
     plugin.size ? formatSize(plugin.size) : '',
     plugin.releasedAt ? formatDate(plugin.releasedAt) : '',
@@ -755,7 +941,7 @@ function renderCard(plugin) {
   const previewSrc = plugin.image || plugin.preview || '../assets/kyrolll-soul-plugin.png';
   const kickerFormats = formatList(pluginFormats(plugin));
   return `
-    <article class="plugin-card${isFeatured ? ' featured' : ''}${isUpdate ? ' update-card' : ''}" data-action="open-detail" data-plugin-id="${escapeHtml(plugin.id)}" data-plugin="${escapeHtml(plugin.id)}" title="Open ${escapeHtml(plugin.name)} details">
+    <article class="plugin-card${isFeatured ? ' featured' : ''}${isUpdate ? ' update-card' : ''}${lock ? ' locked-card' : ''}${locked ? ' is-locked' : ''}" data-action="open-detail" data-plugin-id="${escapeHtml(plugin.id)}" data-plugin="${escapeHtml(plugin.id)}" title="Open ${escapeHtml(plugin.name)} details">
       <div class="card-preview" data-tilt>
         ${tiltLayers(previewSrc)}
       </div>
@@ -766,12 +952,15 @@ function renderCard(plugin) {
       <div class="card-top">
         <h3 class="plugin-name">${brandTitle(plugin.name)}</h3>
         ${versionChip}
+        ${plugin.sku ? `<span class="badge sku-badge">${escapeHtml(plugin.sku)}</span>` : ''}
         ${isFeatured ? '<span class="badge">Flagship</span>' : ''}
         ${isUpdate ? '<span class="badge update-badge">Plugin update</span>' : ''}
+        ${locked ? '<span class="badge locked-badge">Locked</span>' : ''}
       </div>
       ${plugin.tagline ? `<p class="tagline">${brandTitle(plugin.tagline)}</p>` : ''}
       ${plugin.description ? `<p class="description">${brandTitle(plugin.description)}</p>` : ''}
       ${notes}
+      ${lockStrip(plugin, lock)}
       <div class="card-foot">
         <div class="formats">${formats}</div>
         <div class="card-actions">
@@ -839,10 +1028,12 @@ function closeDetail() {
 function renderDetail(pluginId) {
   const plugin = (snapshot?.plugins || []).find((entry) => entry.id === pluginId);
   if (!plugin) return;
-  const status = STATUS_LABELS[plugin.status] || STATUS_LABELS['not-installed'];
+  const lock = releaseLockInfo(plugin);
+  const locked = Boolean(lock?.locked);
+  const status = locked ? STATUS_LABELS.locked : STATUS_LABELS[plugin.status] || STATUS_LABELS['not-installed'];
   const isUpdate = plugin.status === 'update-available';
   const installed = isInstalled(plugin);
-  const actionDisabled = !downloadFor(plugin)?.url;
+  const actionDisabled = locked || !downloadFor(plugin)?.url;
   const actionClass = isUpdate ? 'primary' : plugin.status === 'installed' ? 'ghost' : 'primary';
   const noteList = Array.isArray(plugin.releaseNotes) && plugin.releaseNotes.length
     ? plugin.releaseNotes
@@ -892,13 +1083,15 @@ function renderDetail(pluginId) {
         ${tiltLayers(previewSrc)}
       </div>
       <div class="detail-meta">
-        <p class="eyebrow">${wordmark('brand-wordmark-img--eyebrow')} <span class="eyebrow-sep">/</span> ${escapeHtml(plugin.featured ? 'Flagship' : 'Plugin')}${kickerFormats ? ` <span class="eyebrow-sep">/</span> ${escapeHtml(kickerFormats)}` : ''}</p>
+        <p class="eyebrow">${wordmark('brand-wordmark-img--eyebrow')} <span class="eyebrow-sep">/</span> ${escapeHtml(plugin.featured ? 'Flagship' : 'Plugin')}${kickerFormats ? ` <span class="eyebrow-sep">/</span> ${escapeHtml(kickerFormats)}` : ''}${plugin.sku ? ` <span class="eyebrow-sep">/</span> ${escapeHtml(plugin.sku)}` : ''}</p>
         <h2 class="detail-name">${brandTitle(plugin.name)}</h2>
         <p class="detail-tagline">${brandTitle(plugin.tagline || '')}</p>
         <div class="detail-head-actions">
           <span class="status ${status.className}"><span class="status-dot"></span>${status.text}</span>
           <span class="detail-version">${isUpdate ? escapeHtml(versionDelta(plugin)) : `v${escapeHtml(plugin.version)}`}</span>
+          ${plugin.sku ? `<span class="badge sku-badge">${escapeHtml(plugin.sku)}</span>` : ''}
         </div>
+        ${lockStrip(plugin, lock)}
       </div>
     </div>
     <div class="detail-body">
@@ -915,8 +1108,10 @@ function renderDetail(pluginId) {
       <aside class="detail-col detail-side" aria-label="Technical specifications and actions">
         <h3 class="detail-section-title">Technical specs</h3>
         <div class="spec-list">
+          ${plugin.sku ? `<div class="detail-row"><span class="detail-label">Product code</span><span class="detail-value">${escapeHtml(plugin.sku)}</span></div>` : ''}
           <div class="detail-row"><span class="detail-label">Version</span><span class="detail-value">${isUpdate ? escapeHtml(versionDelta(plugin)) : `v${escapeHtml(plugin.version)}`}</span></div>
           ${installedRow}
+          ${lock ? `<div class="detail-row"><span class="detail-label">Unlocks</span><span class="detail-value">${escapeHtml(formatUnlockDate(lock))}</span></div>` : ''}
           <div class="detail-row"><span class="detail-label">Status</span><span class="status ${status.className}"><span class="status-dot"></span>${status.text}</span></div>
           <div class="detail-row"><span class="detail-label">Formats</span><span class="formats">${formats}</span></div>
           <div class="detail-row"><span class="detail-label">Platform</span><span class="detail-value">${escapeHtml(platformLabel())}</span></div>
@@ -927,7 +1122,7 @@ function renderDetail(pluginId) {
           ${detectedRow}
         </div>
         <div class="detail-actions">
-          <button type="button" class="btn ${actionClass}" data-action="install" data-plugin-id="${escapeHtml(plugin.id)}" ${actionDisabled ? 'disabled' : ''}>${escapeHtml(actionLabel(plugin))}</button>
+          <button type="button" class="btn ${actionClass}" data-action="install" data-plugin-id="${escapeHtml(plugin.id)}" ${actionDisabled ? 'disabled' : ''} title="${escapeHtml(locked && lock ? `Unlocks ${formatUnlockDate(lock)}` : '')}">${escapeHtml(actionLabel(plugin))}</button>
           ${uninstallButton}
         </div>
         ${installed ? '<p class="detail-note">Uninstall removes the detected bundles from your plug-in folders. Your DAW may need a rescan.</p>' : ''}
@@ -956,6 +1151,13 @@ function render() {
   if (selectedPluginId) renderDetail(selectedPluginId);
   maybeNotifyAppUpdate();
   maybeNotifyPluginSync();
+  for (const plugin of snapshot?.plugins || []) {
+    const lock = releaseLockInfo(plugin);
+    if (lock?.locked) trackedLockedPlugins.add(pluginLockKey(plugin));
+  }
+  updateCountdownElements();
+  ensureCountdownTimer();
+  if (unlockModalPluginId) renderUnlockModal();
 }
 
 /* ---------- install sheet ---------- */
@@ -1211,6 +1413,7 @@ document.addEventListener('click', (event) => {
   const trigger = event.target.closest('[data-action]');
   if (!trigger) {
     if (event.target.id === 'overlay' && activeInstall?.status !== 'running') closeSheet();
+    if (event.target.id === 'unlock-modal') closeUnlockModal();
     return;
   }
   if (trigger.matches(':disabled') || trigger.getAttribute('aria-disabled') === 'true') return;
@@ -1234,6 +1437,17 @@ document.addEventListener('click', (event) => {
       resetCatalogFilters();
       break;
     case 'install':
+      startInstall(trigger.dataset.pluginId);
+      break;
+    case 'close-unlock-modal':
+      closeUnlockModal();
+      break;
+    case 'unlock-open-detail':
+      closeUnlockModal();
+      openDetail(trigger.dataset.pluginId);
+      break;
+    case 'unlock-install':
+      closeUnlockModal();
       startInstall(trigger.dataset.pluginId);
       break;
     case 'uninstall':
@@ -1310,6 +1524,12 @@ document.addEventListener('keydown', (event) => {
     return;
   }
 
+  if (event.key === 'Escape' && unlockModalPluginId) {
+    event.preventDefault();
+    closeUnlockModal();
+    return;
+  }
+
   if (event.key !== 'Escape' || !activeInstall) return;
   if (activeInstall.status === 'running') cancelInstall();
   else closeSheet();
@@ -1351,8 +1571,30 @@ api.onAppDownloadProgress((payload) => {
   renderAppDownloadState(snapshot?.appUpdate);
 });
 
+function previewUnlockFromQuery() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const raw = params.get('previewUnlock') ?? params.get('devUnlock');
+    if (raw == null || raw === '') return null;
+    const value = Number(raw);
+    return Number.isFinite(value) && value >= 0 ? value : null;
+  } catch {
+    return null;
+  }
+}
+
 (async function boot() {
   // First paint uses the bundled/cached catalog; a configured remote check
   // arrives moments later through hub:snapshot-updated.
-  await refreshSnapshot();
+  snapshot = await api.getSnapshot();
+  const previewSeconds = previewUnlockFromQuery();
+  if (previewSeconds != null) {
+    if (snapshot?.previewMode) {
+      const result = await api.setPreviewUnlock(previewSeconds);
+      if (result?.ok) snapshot = await api.getSnapshot();
+    } else {
+      showToast('Preview unlock needs dev/preview mode.');
+    }
+  }
+  render();
 })();

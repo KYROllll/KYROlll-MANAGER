@@ -4,6 +4,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('kyrolll', {
   getSnapshot: () => ipcRenderer.invoke('hub:snapshot'),
+  setPreviewUnlock: (seconds) => ipcRenderer.invoke('hub:set-preview-unlock', seconds),
   refreshCatalog: () => ipcRenderer.invoke('hub:refresh-catalog'),
   checkAppUpdate: () => ipcRenderer.invoke('hub:check-app-update'),
   install: (pluginId) => ipcRenderer.invoke('hub:install', pluginId),

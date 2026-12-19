@@ -81,12 +81,49 @@ function configBoolean(key, envName, fallback) {
   return fallback;
 }
 
+function cliValue(name) {
+  const prefix = `--${name}=`;
+  const arg = process.argv.find((value) => typeof value === 'string' && value.startsWith(prefix));
+  const value = arg ? arg.slice(prefix.length).trim() : '';
+  return value || null;
+}
+
+/**
+ * Preview-only unlock override for testing the countdown transition without
+ * moving the production launch date. Accepted from --dev, --preview,
+ * --preview-unlock=<seconds>, KYROLLL_PREVIEW=1, or
+ * KYROLLL_PREVIEW_UNLOCK=<seconds>.
+ */
+function resolvePreviewUnlockSeconds() {
+  const raw =
+    cliValue('preview-unlock') ??
+    envString('KYROLLL_PREVIEW_UNLOCK') ??
+    (userConfig.previewUnlockSeconds != null ? String(userConfig.previewUnlockSeconds) : null);
+  if (raw == null) return null;
+  const value = Number(raw);
+  return Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+const previewUnlockSeconds = resolvePreviewUnlockSeconds();
+const previewMode =
+  process.argv.includes('--dev') ||
+  process.argv.includes('--preview') ||
+  /^(1|true|yes|on)$/i.test(envString('KYROLLL_PREVIEW') || '') ||
+  previewUnlockSeconds != null;
+
 module.exports = {
   appName: 'kyrolll MANAGER',
   appUpdateNumber: Number.isInteger(packageJson.updateNumber) ? packageJson.updateNumber : null,
   catalogUrl: configString('catalogUrl', 'KYROLLL_CATALOG_URL') || DEFAULT_CATALOG_URL,
   releaseFeedUrl: resolveReleaseFeedUrl(),
   appDownloadPage: configString('appDownloadPage', 'KYROLLL_DOWNLOAD_PAGE'),
+  // Timezone for catalog wall-clock unlock dates (IANA name, e.g. America/New_York).
+  releaseTimezone: configString('releaseTimezone', 'KYROLLL_RELEASE_TIMEZONE'),
+  // Test clock override: ISO timestamp or epoch ms. Time advances normally from it.
+  testNow: configString('testNow', 'KYROLLL_TEST_NOW'),
+  previewMode,
+  previewUnlockSeconds,
+  previewUnlockCli: cliValue('preview-unlock'),
   fallbackCatalogFile: path.join(resourcesDir(), 'catalog.fallback.json'),
   demoArchiveDir: path.join(resourcesDir(), 'demo'),
   pluginArchiveDir: path.join(resourcesDir(), 'plugins'),

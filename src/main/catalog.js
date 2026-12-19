@@ -143,6 +143,10 @@ function normalizePlugin(raw, index) {
     // "changelog" is the same data under the name used by update UIs.
     changelog: releaseNotes,
     image: typeof raw.image === 'string' && raw.image.trim() ? raw.image.trim() : null,
+    sku: typeof raw.sku === 'string' && raw.sku.trim() ? raw.sku.trim() : null,
+    locked: Boolean(raw.locked),
+    unlockAt: typeof raw.unlockAt === 'string' && raw.unlockAt.trim() ? raw.unlockAt.trim() : null,
+    timezone: typeof raw.timezone === 'string' && raw.timezone.trim() ? raw.timezone.trim() : null,
     downloads,
     download: resolved,
     order: Number.isFinite(raw.order) ? raw.order : index,

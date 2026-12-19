@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <radialGradient id="heat" cx="50%" cy="58%" r="62%">
+      <stop offset="0%" stop-color="#ff5a1f"/>
+      <stop offset="34%" stop-color="#b3240d"/>
+      <stop offset="68%" stop-color="#360b06"/>
+      <stop offset="100%" stop-color="#070707"/>
+    </radialGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3a3a3a"/>
+      <stop offset="45%" stop-color="#111111"/>
+      <stop offset="100%" stop-color="#2a2a2a"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffd0a8" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#ff4d16" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="64" fill="#060606"/>
+  <rect x="72" y="72" width="880" height="880" rx="48" fill="url(#heat)"/>
+  <rect x="72" y="72" width="880" height="880" rx="48" fill="none" stroke="#2b2b2b" stroke-width="3"/>
+  <g opacity="0.85">
+    <path d="M212 700c86-46 116-150 200-190 92-44 198-10 288-78 34-26 58-62 72-104v-96H212z" fill="url(#glow)" opacity="0.42"/>
+    <path d="M244 742c70-92 176-98 244-156 62-52 104-118 196-142" fill="none" stroke="#ffb07a" stroke-width="5" opacity="0.5"/>
+    <path d="M290 800c64-66 150-72 214-120 62-46 98-98 172-118" fill="none" stroke="#ff7a3c" stroke-width="3" opacity="0.4"/>
+  </g>
+  <circle cx="512" cy="446" r="164" fill="url(#metal)" stroke="#5a5a5a" stroke-width="4"/>
+  <circle cx="512" cy="446" r="124" fill="none" stroke="#ff6a2a" stroke-width="6" opacity="0.75"/>
+  <circle cx="512" cy="446" r="104" fill="#120604" stroke="#3a1a10" stroke-width="3"/>
+  <path d="M512 342v104l74 42" fill="none" stroke="#ffd7b8" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="512" cy="446" r="16" fill="#ffb27d"/>
+  <text x="512" y="716" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="92" font-weight="600" letter-spacing="10" fill="#ffffff">MELTDOWN</text>
+  <text x="512" y="784" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="34" letter-spacing="12" fill="#ffb894">kyrolll · MT-201</text>
+  <text x="512" y="858" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="22" letter-spacing="8" fill="#d9a184">LOCKED UNTIL LAUNCH</text>
+</svg>

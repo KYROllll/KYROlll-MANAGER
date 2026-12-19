@@ -11,6 +11,7 @@ const installedState = require('./installedState');
 const plugins = require('./plugins');
 const pluginSync = require('./pluginSync');
 const installer = require('./installer');
+const releaseLock = require('./releaseLock');
 const { pluginDirs, platformInfo } = require('./paths');
 
 const isDev = process.argv.includes('--dev');
@@ -31,11 +32,12 @@ async function buildSnapshot() {
     bundles,
     platform: process.platform,
   });
+  const lockedViews = views.map((view) => ({ ...view, releaseLock: releaseLock.describe(view) }));
 
   const updateState = appUpdate.getState();
   return {
     ...catalogState,
-    plugins: views,
+    plugins: lockedViews,
     untrackedCount: untracked.length,
     platform: {
       id: platform.id,
@@ -55,6 +57,7 @@ async function buildSnapshot() {
     appUpdateError: updateState.error,
     releaseFeedUrl: updateState.releaseFeedUrl,
     pluginSync: lastPluginSync,
+    previewMode: releaseLock.isPreviewMode(),
   };
 }
 
@@ -370,6 +373,13 @@ async function downloadAppUpdate(sender) {
 function registerIpc() {
   ipcMain.handle('hub:snapshot', () => buildSnapshot());
 
+  ipcMain.handle('hub:set-preview-unlock', (_event, seconds) => {
+    if (!releaseLock.setPreviewUnlock(seconds)) {
+      return { ok: false, code: 'PREVIEW_ONLY', error: 'Preview unlock is only available in dev/preview mode.' };
+    }
+    return { ok: true };
+  });
+
   ipcMain.handle('hub:refresh-catalog', async () => {
     await refreshAll();
     // A newer catalog also updates already-installed plug-ins.
@@ -380,6 +390,13 @@ function registerIpc() {
   ipcMain.handle('hub:install', async (event, pluginId) => {
     const plugin = catalog.findPlugin(pluginId);
     if (!plugin) return { ok: false, code: 'UNKNOWN_PLUGIN', error: 'That plugin is not in the current catalog.' };
+    if (releaseLock.isLocked(plugin)) {
+      return {
+        ok: false,
+        code: 'RELEASE_LOCKED',
+        error: `${plugin.name} unlocks ${releaseLock.formatUnlockTime(plugin)}.`,
+      };
+    }
 
     const sender = event.sender;
     try {
@@ -530,7 +547,8 @@ function createWindow() {
 
   mainWindow.once('ready-to-show', () => mainWindow.show());
   mainWindow.setTitle(config.appName);
-  mainWindow.loadFile(path.join(ROOT, 'src', 'renderer', 'index.html'));
+  const previewQuery = config.previewUnlockCli != null ? { previewUnlock: config.previewUnlockCli } : undefined;
+  mainWindow.loadFile(path.join(ROOT, 'src', 'renderer', 'index.html'), previewQuery ? { query: previewQuery } : undefined);
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) shell.openExternal(url);
@@ -653,6 +671,7 @@ if (!app.requestSingleInstanceLock()) {
         if (!image.isEmpty()) app.dock.setIcon(image);
       }
     }
+    if (config.previewUnlockSeconds != null) releaseLock.setPreviewUnlock(config.previewUnlockSeconds);
     await catalog.init();
     // The bundled catalog is instant; only a remote release feed delays this.
     if (!config.releaseFeedUrl) await checkAppRelease();

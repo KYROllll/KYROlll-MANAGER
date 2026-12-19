@@ -67,6 +67,39 @@
       "image": "../assets/kyrolll-soul-plugin.png",
       "order": 1,
       "crossPlatform": false
+    },
+    {
+      "id": "kyrolll-meltdown",
+      "name": "kyrolll MELTDOWN",
+      "sku": "MT-201",
+      "version": "1.0.0",
+      "tagline": "Thermal saturation for the edge of the mix.",
+      "description": "A locked release from the kyrolll lab: molten tape saturation, aggressive harmonic drive and a heat-soaked low end. Unlocks on the launch date — the preview, specs and live countdown are visible now, while checkout and download stay disabled until the timer reaches zero.",
+      "identifier": "store.kyrolll.meltdown",
+      "formats": [
+        "AU",
+        "VST3"
+      ],
+      "featured": false,
+      "releasedAt": "2026-12-25",
+      "locked": true,
+      "unlockAt": "2026-12-25T00:00:00",
+      "timezone": "UTC",
+      "downloads": {
+        "mac": {
+          "url": "https://raw.githubusercontent.com/KYROllll/kyrolll-MANAGER/main/resources/plugins/kyrolll-meltdown-1.0.0-mac.zip",
+          "fallbackUrl": "app://plugins/kyrolll-meltdown-1.0.0-mac.zip"
+        }
+      },
+      "releaseNotes": [
+        "Locked launch release — unlocks automatically on 2026-12-25 at 00:00:00 (configured timezone)",
+        "Preview, specs and live countdown are visible before launch",
+        "Checkout and download stay disabled until the countdown reaches zero",
+        "Unlocks in place and opens the release automatically the moment the timer ends"
+      ],
+      "image": "../assets/kyrolll-meltdown-plugin.svg",
+      "order": 2,
+      "crossPlatform": false
     }
   ]
 }
