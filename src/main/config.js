@@ -11,20 +11,20 @@ const packageJson = require('../../package.json');
  *   2. config.json in the app userData folder (or KYROLLL_CONFIG_FILE)
  *   3. built-in defaults (bundled catalog, offline-first)
  *
- * The app defaults to the catalog in the KYROlll GitHub repository. The
+ * The app defaults to the catalog in the kyrolll GitHub repository. The
  * bundled catalog remains complete, so a missing network or an unavailable
  * raw URL still opens cleanly offline. Override KYROLLL_CATALOG_URL /
  * "catalogUrl" to point at another live catalog.json.
  */
 
 const DEFAULT_CATALOG_URL =
-  'https://raw.githubusercontent.com/KYROllll/KYROlll-MANAGER/main/catalog.json';
+  'https://raw.githubusercontent.com/KYROllll/kyrolll-MANAGER/main/catalog.json';
 
 // The published GitHub release is the authoritative app version. The catalog
 // stays as a fallback for offline/cached starts and for hosts that mirror the
 // release metadata elsewhere.
 const DEFAULT_RELEASE_FEED_URL =
-  'https://api.github.com/repos/KYROllll/KYROlll-MANAGER/releases/latest';
+  'https://api.github.com/repos/KYROllll/kyrolll-MANAGER/releases/latest';
 
 function readUserConfig() {
   const file = configFile();
@@ -82,7 +82,7 @@ function configBoolean(key, envName, fallback) {
 }
 
 module.exports = {
-  appName: 'KYROlll MANAGER',
+  appName: 'kyrolll MANAGER',
   appUpdateNumber: Number.isInteger(packageJson.updateNumber) ? packageJson.updateNumber : null,
   catalogUrl: configString('catalogUrl', 'KYROLLL_CATALOG_URL') || DEFAULT_CATALOG_URL,
   releaseFeedUrl: resolveReleaseFeedUrl(),

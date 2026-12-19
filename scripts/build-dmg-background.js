@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Render the KYROlll MANAGER DMG background.
+ * Render the kyrolll MANAGER DMG background.
  *
  * The installer window is 660x520 pt with 96 pt icons: the app sits at
  * (180, 175) and the /Applications link at (480, 175), with the in-DMG
@@ -18,15 +18,15 @@
  * This draws:
  *
  *   - a pure black plate (#000000, no gradient, no divider rule),
- *   - the authentic KYROlll MANAGER lockup at the top: the real KYROlll
+ *   - the authentic kyrolll MANAGER lockup at the top: the real kyrolll
  *     wordmark (src/assets/kyrolll-wordmark.svg) plus the tracked-out MANAGER
  *     set in the app's mono face, matching the app header one-to-one,
  *   - a crisp white dotted arrow between the two icon slots,
  *   - three short caption lines left of the command sheet: drag the app into
  *     Applications, open the in-DMG Terminal command sheet (pointed to by the
  *     arrow), and copy/run its Terminal command to clear the Gatekeeper block
- *     and launch KYROlll MANAGER,
- *   - the release line at the bottom: the KYROlll wordmark plus the current
+ *     and launch kyrolll MANAGER,
+ *   - the release line at the bottom: the kyrolll wordmark plus the current
  *     version only. The internal update generation is deliberately left out of
  *     the installer art.
  *
@@ -83,7 +83,7 @@ const LAUNCHER = 'Terminal Fix & Launch.txt';
 
 // In-DMG instruction copy: drag the app to Applications, open the sheet, and
 // copy/run its Terminal command to clear the Gatekeeper block and launch.
-// Unblocks and launches KYROlll MANAGER.
+// Unblocks and launches kyrolll MANAGER.
 
 /** Load the wordmark as a data URI; prefer the vector asset for crisp type. */
 function wordmarkSource() {
@@ -118,7 +118,7 @@ function html(scale) {
     color: #ffffff;
   }
   .plate { position: relative; width: ${px(WIDTH)}; height: ${px(HEIGHT)}; background: #000000; }
-  /* The brand lockup: KYROlll wordmark + tracked-out MANAGER in muted silver-gray
+  /* The brand lockup: kyrolll wordmark + tracked-out MANAGER in muted silver-gray
      on black, matching the brand logo. */
   .logo {
     position: absolute; left: 50%; top: ${px(LOGO_Y)};
@@ -184,7 +184,7 @@ function html(scale) {
     height: ${px(16)};
     transform: translateX(-50%);
   }
-  .version img { display: block; width: ${px(74)}; height: auto; }
+  .version img { display: block; width: ${px(68)}; height: auto; }
   .version .manager {
     font-family: "SF Mono", Menlo, ui-monospace, monospace;
     font-size: ${px(9)}; font-weight: 700; line-height: 1;
@@ -201,13 +201,13 @@ function html(scale) {
 <body>
   <div class="plate">
     <div class="logo">
-      <img class="wordmark" src="${wordmark}" alt="KYROlll" />
+      <img class="wordmark" src="${wordmark}" alt="kyrolll" />
       <span class="manager">MANAGER</span>
     </div>
     <div class="arrow"></div>
     <div class="arrow-head"></div>
     <div class="caption">
-      <span class="line">Drag KYROlll MANAGER to Applications.</span>
+      <span class="line">Drag kyrolll MANAGER to Applications.</span>
       <span class="line file">${escapeHtml(LAUNCHER)}</span>
       <span class="line">Open it; copy/run its Terminal command.</span>
       <span class="line">Unblocks and launches the app.</span>
@@ -215,7 +215,7 @@ function html(scale) {
     <div class="pointer"></div>
     <div class="pointer-head"></div>
     <div class="version">
-      <img src="${wordmark}" alt="KYROlll" />
+      <img src="${wordmark}" alt="kyrolll" />
       <span class="manager">MANAGER</span>
       <span class="release">v${escapeHtml(VERSION)}</span>
     </div>

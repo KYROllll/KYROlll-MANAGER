@@ -56,15 +56,15 @@ function buildArchive(version) {
       ['component', 'AU'],
       ['vst3', 'VST3'],
     ]) {
-      const bundle = path.join(staging, `KYROlll SOUL.${extension}`);
+      const bundle = path.join(staging, `kyrolll SOUL.${extension}`);
       const contents = path.join(bundle, 'Contents');
       fs.mkdirSync(path.join(contents, 'MacOS'), { recursive: true });
       fs.writeFileSync(
         path.join(contents, 'Info.plist'),
-        plist({ name: 'KYROlll SOUL', identifier: `store.kyrolll.soul.${format.toLowerCase()}`, version }),
+        plist({ name: 'kyrolll SOUL', identifier: `store.kyrolll.soul.${format.toLowerCase()}`, version }),
         'utf8'
       );
-      fs.writeFileSync(path.join(contents, 'MacOS', 'KYROlll SOUL'), `KYROlll SOUL ${version}\n`, { mode: 0o755 });
+      fs.writeFileSync(path.join(contents, 'MacOS', 'kyrolll SOUL'), `kyrolll SOUL ${version}\n`, { mode: 0o755 });
     }
     const archive = path.join(archiveDir, `kyrolll-soul-${version}-mac.zip`);
     execFileSync('ditto', ['-c', '-k', '--norsrc', staging, archive], { stdio: 'inherit' });
@@ -102,7 +102,7 @@ function writeCatalog({ soulVersion, hazeVersion = '1.0.0' }) {
         plugins: [
           {
             id: 'kyrolll-soul',
-            name: 'KYROlll SOUL',
+            name: 'kyrolll SOUL',
             version: soulVersion,
             tagline: 'Analog soul, tape-worn and alive.',
             description: 'Automatic sync fixture.',
@@ -115,7 +115,7 @@ function writeCatalog({ soulVersion, hazeVersion = '1.0.0' }) {
           },
           {
             id: 'kyrolll-haze',
-            name: 'KYROlll HAZE',
+            name: 'kyrolll HAZE',
             version: hazeVersion,
             tagline: 'Never installed on this machine.',
             description: 'Must stay uninstalled.',
@@ -177,11 +177,11 @@ app.whenReady().then(async () => {
     await installer.runInstall({ plugin: oldPlugin, onProgress: () => {} });
 
     // A stale bundle from an even older build with a different file name.
-    const legacy = path.join(auDir, 'KYROlll SOUL Legacy.component');
-    fs.cpSync(path.join(auDir, 'KYROlll SOUL.component'), legacy, { recursive: true });
+    const legacy = path.join(auDir, 'kyrolll SOUL Legacy.component');
+    fs.cpSync(path.join(auDir, 'kyrolll SOUL.component'), legacy, { recursive: true });
     fs.writeFileSync(
       path.join(legacy, 'Contents', 'Info.plist'),
-      plist({ name: 'KYROlll SOUL Legacy', identifier: 'store.kyrolll.soul.legacy', version: '1.2.0' }),
+      plist({ name: 'kyrolll SOUL Legacy', identifier: 'store.kyrolll.soul.legacy', version: '1.2.0' }),
       'utf8'
     );
 
@@ -234,7 +234,7 @@ app.whenReady().then(async () => {
     assert(soulView.installedVersion === '1.4.0', `SOUL should be 1.4.0, got ${soulView.installedVersion}`);
     assert(soulView.status === 'installed', `SOUL status should be installed, got ${soulView.status}`);
     assert(hazeView.status === 'not-installed', 'HAZE must stay uninstalled');
-    assert(!fs.existsSync(path.join(auDir, 'KYROlll HAZE.component')), 'HAZE bundle must not be created');
+    assert(!fs.existsSync(path.join(auDir, 'kyrolll HAZE.component')), 'HAZE bundle must not be created');
     assert(leftovers(auDir).length === 0 && leftovers(vstDir).length === 0, 'Staging/backup folders were left behind');
     console.log('app update auto-updated SOUL 1.3.0 → 1.4.0 and removed the stale bundle');
 
@@ -286,8 +286,8 @@ app.whenReady().then(async () => {
     bundles = await plugins.scan();
     views = plugins.buildPluginViews({ catalog: catalog.getState().catalog, state, bundles }).views;
     assert(views.find((view) => view.id === 'kyrolll-soul').status === 'not-installed', 'SOUL must stay uninstalled');
-    assert(!fs.existsSync(path.join(auDir, 'KYROlll SOUL.component')), 'AU bundle must not come back');
-    assert(!fs.existsSync(path.join(vstDir, 'KYROlll SOUL.vst3')), 'VST3 bundle must not come back');
+    assert(!fs.existsSync(path.join(auDir, 'kyrolll SOUL.component')), 'AU bundle must not come back');
+    assert(!fs.existsSync(path.join(vstDir, 'kyrolll SOUL.vst3')), 'VST3 bundle must not come back');
     console.log('intentionally uninstalled SOUL stayed uninstalled');
 
     console.log('SMOKE PLUGIN SYNC OK');

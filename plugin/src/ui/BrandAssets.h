@@ -5,12 +5,12 @@
 namespace kyro::brand
 {
 /**
-    The official KYROlll flower emblem, compiled into the binary from
+    The official kyrolll flower emblem, compiled into the binary from
     `assets/brand/flower_mark.png`. Loaded once and cached.
 */
 const juce::Image& flowerMark();
 
-/** The official KYROlll wordmark, loaded from the bundled TIFF. */
+/** The official kyrolll wordmark, loaded from the bundled TIFF. */
 const juce::Image& wordmarkLogo();
 
 // Must match the BinaryData symbol generated for flower_mark.png.

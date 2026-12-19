@@ -1,6 +1,6 @@
-# KYROlll SOUL — plug-in sources
+# kyrolll SOUL — plug-in sources
 
-This is the real KYROlll SOUL plug-in: a JUCE 8 Audio Unit + VST3 with a
+This is the real kyrolll SOUL plug-in: a JUCE 8 Audio Unit + VST3 with a
 JUCE-free DSP core, so the sound can be tested without a host.
 
 ```
@@ -10,8 +10,8 @@ src/ui/       rusted faceplate texture, flower emblem, knob and switch
 tests/        dependency-free DSP suite (30 checks)
 ```
 
-The sources mirror the `kyroiii-plugin` project in `KYROlll - PLUGIN`; this
-copy is what KyROlll MANAGER builds and ships. To refresh it after working in
+The sources mirror the `kyroiii-plugin` project in `kyrolll - PLUGIN`; this
+copy is what kyrolll MANAGER builds and ships. To refresh it after working in
 the plug-in project:
 
 ```bash

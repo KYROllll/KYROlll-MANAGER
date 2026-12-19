@@ -21,7 +21,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
-const realStateDir = path.join(os.homedir(), 'Library', 'Application Support', 'KYROlll MANAGER');
+const realStateDir = path.join(os.homedir(), 'Library', 'Application Support', 'kyrolll MANAGER');
 const testUserData = path.join(os.tmpdir(), `kyrolll-live-update-${process.pid}`);
 const catalogPath = path.join(ROOT, 'catalog.json');
 const catalogVersion = JSON.parse(fs.readFileSync(catalogPath, 'utf8')).plugins.find(
@@ -70,7 +70,7 @@ app.on('browser-window-created', (_event, win) => {
 
       if (beforeVersion !== '1.3.0') {
         console.log(
-          `SKIP LIVE UPDATE: expected KYROlll SOUL 1.3.0 installed, found ${beforeVersion || 'nothing'}.`
+          `SKIP LIVE UPDATE: expected kyrolll SOUL 1.3.0 installed, found ${beforeVersion || 'nothing'}.`
         );
         console.log('Install 1.3.0 first (or run the isolated npm run smoke:plugin-update).');
         app.quit();
@@ -142,15 +142,15 @@ app.on('browser-window-created', (_event, win) => {
 
       // Rescan the real OS folders through the same code the app uses.
       const bundles = await plugins.scan();
-      const soul = bundles.filter((bundle) => bundle.identifier?.startsWith('store.kyrolll.soul') || /KYROlll SOUL/.test(bundle.name));
+      const soul = bundles.filter((bundle) => bundle.identifier?.startsWith('store.kyrolll.soul') || /kyrolll SOUL/.test(bundle.name));
       console.log('bundles on disk:', soul.map((bundle) => `${bundle.format}:${bundle.path}@${bundle.version}`));
       assert(soul.length === 2, `Expected AU + VST3 bundles, got ${soul.length}`);
       assert(
         soul.every((bundle) => bundle.version === catalogVersion),
         `Expected ${catalogVersion} on disk, got ${soul.map((b) => b.version)}`
       );
-      assert(fs.existsSync(path.join(pluginDirs.AU, 'KYROlll SOUL.component')), 'AU bundle missing from the OS folder');
-      assert(fs.existsSync(path.join(pluginDirs.VST3, 'KYROlll SOUL.vst3')), 'VST3 bundle missing from the OS folder');
+      assert(fs.existsSync(path.join(pluginDirs.AU, 'kyrolll SOUL.component')), 'AU bundle missing from the OS folder');
+      assert(fs.existsSync(path.join(pluginDirs.VST3, 'kyrolll SOUL.vst3')), 'VST3 bundle missing from the OS folder');
       assert(leftovers(pluginDirs.AU).length === 0, 'AU staging/backup leftovers found');
       assert(leftovers(pluginDirs.VST3).length === 0, 'VST3 staging/backup leftovers found');
 
@@ -160,7 +160,7 @@ app.on('browser-window-created', (_event, win) => {
         `installed.json was not updated to ${catalogVersion}`
       );
       console.log('installed.json after:', after.plugins['kyrolll-soul'].version);
-      console.log(`LIVE UPDATE OK: KYROlll SOUL 1.3.0 → ${catalogVersion} installed in the OS folders`);
+      console.log(`LIVE UPDATE OK: kyrolll SOUL 1.3.0 → ${catalogVersion} installed in the OS folders`);
     } catch (err) {
       console.error('LIVE UPDATE FAIL:', err.stack || err.message);
       process.exitCode = 1;

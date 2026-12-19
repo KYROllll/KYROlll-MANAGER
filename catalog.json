@@ -3,7 +3,7 @@
   "updatedAt": "2026-12-13T20:46:56Z",
   "channel": "stable",
   "app": {
-    "name": "KYROlll MANAGER",
+    "name": "kyrolll MANAGER",
     "latestVersion": "1.0.22",
     "updateNumber": 22,
     "releasedAt": "2026-12-01",
@@ -17,27 +17,27 @@
     ],
     "downloads": {
       "macArm64": {
-        "url": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest/download/KYROlll-MANAGER-1.0.22-arm64.dmg",
+        "url": "https://github.com/KYROllll/kyrolll-MANAGER/releases/latest/download/KYROlll-MANAGER-1.0.22-arm64.dmg",
         "size": 127181244,
         "sha256": "86f1c5704835db1475d81164f8e509d54e1e26a6fe969b9a5fe6722b3c02367f"
       },
       "macIntel": {
-        "url": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest/download/KYROlll-MANAGER-1.0.22-x64.dmg",
+        "url": "https://github.com/KYROllll/kyrolll-MANAGER/releases/latest/download/KYROlll-MANAGER-1.0.22-x64.dmg",
         "size": 131782945,
         "sha256": "12291e4b1e79e92053af8f50acb635b6128700d804b13246916e4e30b2217454"
       },
       "win": {
-        "url": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest/download/KYROlll-MANAGER-Setup-1.0.22.exe",
+        "url": "https://github.com/KYROllll/kyrolll-MANAGER/releases/latest/download/KYROlll-MANAGER-Setup-1.0.22.exe",
         "size": 114515148,
         "sha256": "1fc885c7bf5520f579a382e9f1f2475c70e8d5fa32aa1f1e528403cfb2c87001"
       }
     },
-    "downloadPage": "https://github.com/KYROllll/KYROlll-MANAGER/releases/latest"
+    "downloadPage": "https://github.com/KYROllll/kyrolll-MANAGER/releases/latest"
   },
   "plugins": [
     {
       "id": "kyrolll-soul",
-      "name": "KYROlll SOUL",
+      "name": "kyrolll SOUL",
       "version": "1.4.0",
       "tagline": "Vintage sample character, one knob.",
       "description": "A one-knob vintage sample-character processor: tape drive and glue, the low-mid body of a vintage console, a smoothly closed top end and a subtle transport drift. At 0 % it is bit-for-bit the dry take, and it is completely silent when nothing is playing.",
@@ -48,20 +48,20 @@
       ],
       "featured": true,
       "releasedAt": "2026-12-12",
-      "size": 13166551,
+      "size": 12986562,
       "downloads": {
         "mac": {
-          "url": "https://raw.githubusercontent.com/KYROllll/KYROlll-MANAGER/main/resources/plugins/kyrolll-soul-1.4.0-mac.zip",
+          "url": "https://raw.githubusercontent.com/KYROllll/kyrolll-MANAGER/main/resources/plugins/kyrolll-soul-1.4.0-mac.zip",
           "fallbackUrl": "app://plugins/kyrolll-soul-1.4.0-mac.zip",
-          "sha256": "4eaa9ee5fa2b4274576847d868615a52dd2e165d3249250571d41736cb421c89",
-          "size": 13166551
+          "sha256": "dfecc372627bf7cdcbb01adb447ca8b217d348912468a3fb597596a5eb9f2157",
+          "size": 12986562
         }
       },
       "releaseNotes": [
-        "Ships the real KYROlll SOUL plug-in: the full DSP chain, compiled as a genuine Audio Unit and VST3",
+        "Ships the real kyrolll SOUL plug-in: the full DSP chain, compiled as a genuine Audio Unit and VST3",
         "One SOUL control drives tape saturation, glue, tone and wow/flutter; 0 % stays bit-identical to the dry signal, with no noise floor",
         "New editor with the SOUL wheel, OUTPUT trim and BYPASS, and plug-in state that survives save and reload",
-        "Audio Unit passes auval -strict with zero warnings and still appears under KYROlll as KYROlll SOUL",
+        "Audio Unit passes auval -strict with zero warnings and still appears under kyrolll as kyrolll SOUL",
         "macOS builds are universal (Apple Silicon + Intel)"
       ],
       "image": "../assets/kyrolll-soul-plugin.png",

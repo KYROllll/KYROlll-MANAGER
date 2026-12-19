@@ -203,7 +203,7 @@ function installerFileName(url) {
   } catch {
     // fall through to a sensible default
   }
-  return `KYROlll-MANAGER-${app.getVersion()}${process.platform === 'win32' ? '.exe' : '.dmg'}`;
+  return `kyrolll-MANAGER-${app.getVersion()}${process.platform === 'win32' ? '.exe' : '.dmg'}`;
 }
 
 function uniqueDownloadPath(dir, name) {
@@ -290,14 +290,14 @@ function sha256File(file) {
 }
 
 function installerMissingMessage(version) {
-  return `The KYROlll MANAGER ${version || 'update'} installer hasn't been published yet. It will download here as soon as the release finishes publishing.`;
+  return `The kyrolll MANAGER ${version || 'update'} installer hasn't been published yet. It will download here as soon as the release finishes publishing.`;
 }
 
 /** Stream the installer inside the app, trying each published mirror in turn. */
 async function downloadAppUpdate(sender) {
   const update = appUpdate.getState().info;
   if (!update || !update.updateAvailable) {
-    return { ok: false, code: 'NO_UPDATE', error: 'KYROlll MANAGER is already up to date.' };
+    return { ok: false, code: 'NO_UPDATE', error: 'kyrolll MANAGER is already up to date.' };
   }
 
   const candidates = (
@@ -467,7 +467,7 @@ function registerIpc() {
       return { ok: false, code: 'OUTSIDE_DOWNLOADS', error: 'Only installers in your Downloads folder can be opened.' };
     }
     if (!INSTALLER_URL.test(target)) {
-      return { ok: false, code: 'NOT_INSTALLER', error: 'That file is not a KYROlll installer.' };
+      return { ok: false, code: 'NOT_INSTALLER', error: 'That file is not a kyrolll installer.' };
     }
     if (!fs.existsSync(target)) {
       return { ok: false, code: 'MISSING_FILE', error: 'The downloaded installer is no longer on disk. Download it again.' };
@@ -582,7 +582,7 @@ async function checkForUpdatesFromMenu() {
       title: `${config.appName} update`,
       message: `${release} is still publishing.`,
       detail:
-        'The installer is not on the release server yet. KYROlll MANAGER will offer the in-app download here as soon as it is available.',
+        'The installer is not on the release server yet. kyrolll MANAGER will offer the in-app download here as soon as it is available.',
     });
     return;
   }

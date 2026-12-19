@@ -1,17 +1,17 @@
-# Installing KYROlll MANAGER on macOS
+# Installing kyrolll MANAGER on macOS
 
-The app is not notarized, so macOS may show **"KYROlll MANAGER is damaged and
+The app is not notarized, so macOS may show **"kyrolll MANAGER is damaged and
 can't be opened"** or **"Apple could not verify…"** after the download. This is
 Gatekeeper's quarantine flag, not a damaged build.
 
-The installer window carries just two items: **KYROlll MANAGER.app** and the
+The installer window carries just two items: **kyrolll MANAGER.app** and the
 **Applications** folder, with a dotted arrow between them.
 
 ## Install
 
-1. Drag **KYROlll MANAGER.app** onto the **Applications** folder in the
+1. Drag **kyrolll MANAGER.app** onto the **Applications** folder in the
    installer window (or open the DMG and drag it there in Finder).
-2. Eject the installer and open KYROlll MANAGER from **Applications**.
+2. Eject the installer and open kyrolll MANAGER from **Applications**.
 
 On the first launch macOS may refuse to open the app. That is the quarantine
 flag, and the fix is one command.
@@ -25,7 +25,7 @@ Nothing else on the system changes, and Gatekeeper stays enabled.
 If you would rather paste the command yourself, this is all it does:
 
 ```bash
-xattr -dr com.apple.quarantine /Applications/KYROlll*
+xattr -dr com.apple.quarantine /Applications/kyrolll*
 ```
 
 Then open the app again from **Applications**.
@@ -36,7 +36,7 @@ Clear the quarantine flag from the downloaded DMG before mounting it, then open
 it:
 
 ```bash
-xattr -dr com.apple.quarantine ~/Downloads/KYROlll-MANAGER-*.dmg && open ~/Downloads/KYROlll-MANAGER-*.dmg
+xattr -dr com.apple.quarantine ~/Downloads/kyrolll-MANAGER-*.dmg && open ~/Downloads/kyrolll-MANAGER-*.dmg
 ```
 
 ## Notes
@@ -47,5 +47,5 @@ xattr -dr com.apple.quarantine ~/Downloads/KYROlll-MANAGER-*.dmg && open ~/Downl
 - The DMG ships no `.command` or launcher app. macOS reports a quarantined
   `.command` inside a downloaded DMG as damaged, so the installer sends you to
   the one-click fix at kyrolll.store instead.
-- If the app still will not open, right-click **KYROlll MANAGER.app** in
+- If the app still will not open, right-click **kyrolll MANAGER.app** in
   Applications and choose **Open** once.

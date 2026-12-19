@@ -22,7 +22,7 @@ const juce::Image& flowerMark()
                                                        KyroSoulBrandData::flower_mark_pngSize);
 
         if (loaded.isNull())
-            DBG ("KYROlll flower emblem failed to load");
+            DBG ("kyrolll flower emblem failed to load");
 
         return loaded;
     }();
@@ -51,7 +51,7 @@ const juce::Image& wordmarkLogo()
             return juce::Image();
 
         // The source plate is near-black; treat those pixels as transparent so
-        // only the crisp white KYROlll letters remain (luminance -> alpha).
+        // only the crisp white kyrolll letters remain (luminance -> alpha).
         juce::Image out (juce::Image::ARGB, raw.getWidth(), raw.getHeight(), true);
         for (int y = 0; y < raw.getHeight(); ++y)
             for (int x = 0; x < raw.getWidth(); ++x)

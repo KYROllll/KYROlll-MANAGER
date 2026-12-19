@@ -2,7 +2,7 @@
 
 /**
  * Writes the real size and SHA-256 of freshly built installers into both
- * catalogs, so an installed KYROlll MANAGER can verify the download before it
+ * catalogs, so an installed kyrolll MANAGER can verify the download before it
  * offers **Install Update**.
  *
  * `catalog.json` is what the app refreshes from the repository and
@@ -12,9 +12,9 @@
  *
  * Usage:
  *   node scripts/sync-app-release-catalog.js \
- *     --mac-arm64 release/KYROlll-MANAGER-1.0.1-arm64.dmg \
- *     --mac-intel release/KYROlll-MANAGER-1.0.1-x64.dmg \
- *     --win       release/KYROlll-MANAGER-Setup-1.0.1.exe
+ *     --mac-arm64 release/kyrolll-MANAGER-1.0.1-arm64.dmg \
+ *     --mac-intel release/kyrolll-MANAGER-1.0.1-x64.dmg \
+ *     --win       release/kyrolll-MANAGER-Setup-1.0.1.exe
  *
  * Env: GITHUB_OUTPUT (optional) — receives `changed` and the asset list.
  */
@@ -24,7 +24,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
-const REPOSITORY = process.env.RELEASE_REPOSITORY || 'KYROllll/KYROlll-MANAGER';
+const REPOSITORY = process.env.RELEASE_REPOSITORY || 'KYROllll/kyrolll-MANAGER';
 const RELEASE_ROOT = `https://github.com/${REPOSITORY}/releases/latest/download/`;
 const CATALOGS = ['catalog.json', path.join('resources', 'catalog.fallback.json')];
 
@@ -82,9 +82,9 @@ async function main() {
   // otherwise <releases/latest/download/…> 404s and the banner falls back to
   // "still publishing".
   const expected = {
-    macArm64: `KYROlll-MANAGER-${version}-arm64.dmg`,
-    macIntel: `KYROlll-MANAGER-${version}-x64.dmg`,
-    win: `KYROlll-MANAGER-Setup-${version}.exe`,
+    macArm64: `kyrolll-MANAGER-${version}-arm64.dmg`,
+    macIntel: `kyrolll-MANAGER-${version}-x64.dmg`,
+    win: `kyrolll-MANAGER-Setup-${version}.exe`,
   };
 
   const downloads = {};

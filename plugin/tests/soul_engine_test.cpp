@@ -1,5 +1,5 @@
 //==============================================================================
-// KYROlll SOUL — dependency-free DSP tests.
+// kyrolll SOUL — dependency-free DSP tests.
 //
 // Build: clang++ -std=c++17 -O2 -Isrc tests/soul_engine_test.cpp \
 //                   src/core/SoulEngine.cpp -o soul_engine_test

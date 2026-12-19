@@ -3,7 +3,7 @@
 /**
  * Genuine plug-in update smoke test.
  *
- * Builds two real KYROlll SOUL bundle versions, installs 1.3.0, publishes
+ * Builds two real kyrolll SOUL bundle versions, installs 1.3.0, publishes
  * 1.4.0 in the catalog, then runs the exact in-app update path (the same
  * installer.runInstall the Update button calls) and verifies the bundles on
  * disk report the new version with no staging/backup leftovers.
@@ -55,15 +55,15 @@ function buildArchive(version) {
       ['component', 'AU'],
       ['vst3', 'VST3'],
     ]) {
-      const bundle = path.join(staging, `KYROlll SOUL.${extension}`);
+      const bundle = path.join(staging, `kyrolll SOUL.${extension}`);
       const contents = path.join(bundle, 'Contents');
       fs.mkdirSync(path.join(contents, 'MacOS'), { recursive: true });
       fs.writeFileSync(
         path.join(contents, 'Info.plist'),
-        plist({ name: 'KYROlll SOUL', identifier: `store.kyrolll.soul.${format.toLowerCase()}`, version }),
+        plist({ name: 'kyrolll SOUL', identifier: `store.kyrolll.soul.${format.toLowerCase()}`, version }),
         'utf8'
       );
-      fs.writeFileSync(path.join(contents, 'MacOS', 'KYROlll SOUL'), `KYROlll SOUL ${version}\n`, {
+      fs.writeFileSync(path.join(contents, 'MacOS', 'kyrolll SOUL'), `kyrolll SOUL ${version}\n`, {
         mode: 0o755,
       });
     }
@@ -92,7 +92,7 @@ function writeCatalog(version, archive) {
         plugins: [
           {
             id: 'kyrolll-soul',
-            name: 'KYROlll SOUL',
+            name: 'kyrolll SOUL',
             version,
             tagline: 'Analog soul, tape-worn and alive.',
             description: 'Plugin update smoke entry.',

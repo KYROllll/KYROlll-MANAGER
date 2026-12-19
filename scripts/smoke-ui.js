@@ -3,7 +3,7 @@
 /**
  * Renderer smoke test.
  *
- * Boots the real KYROlll main process with a fixture catalog, then inspects the
+ * Boots the real kyrolll main process with a fixture catalog, then inspects the
  * rendered window: update badge + version delta + remove control, the app
  * update banner, and platform-aware footer. Exits non-zero on any mismatch.
  *
@@ -40,8 +40,8 @@ function makeBundle(dir, name, extension, version) {
   return bundle;
 }
 
-const auBundle = makeBundle(auDir, 'KYROlll SOUL', 'component', '1.3.0');
-const vstBundle = makeBundle(vstDir, 'KYROlll SOUL', 'vst3', '1.3.0');
+const auBundle = makeBundle(auDir, 'kyrolll SOUL', 'component', '1.3.0');
+const vstBundle = makeBundle(vstDir, 'kyrolll SOUL', 'vst3', '1.3.0');
 
 fs.writeFileSync(
   path.join(stateDir, 'installed.json'),
@@ -54,8 +54,8 @@ fs.writeFileSync(
           installedAt: new Date().toISOString(),
           sourceUrl: 'demo://kyrolll-soul',
           bundles: [
-            { format: 'AU', name: 'KYROlll SOUL.component', path: auBundle },
-            { format: 'VST3', name: 'KYROlll SOUL.vst3', path: vstBundle },
+            { format: 'AU', name: 'kyrolll SOUL.component', path: auBundle },
+            { format: 'VST3', name: 'kyrolll SOUL.vst3', path: vstBundle },
           ],
         },
       },
@@ -80,15 +80,15 @@ fs.writeFileSync(
         // A non-HTTP fixture keeps the smoke offline; the installer is still
         // recognised by its extension, so the button renders normally.
         downloads: {
-          mac: { url: 'demo://KYROlll-999.dmg' },
-          win: { url: 'demo://KYROlll-999.exe' },
+          mac: { url: 'demo://kyrolll-999.dmg' },
+          win: { url: 'demo://kyrolll-999.exe' },
         },
         downloadPage: 'https://kyrolll.store',
       },
       plugins: [
         {
           id: 'kyrolll-soul',
-          name: 'KYROlll SOUL',
+          name: 'kyrolll SOUL',
           version: '1.4.0',
           tagline: 'Analog soul, tape-worn and alive.',
           description: 'UI smoke entry.',
@@ -103,7 +103,7 @@ fs.writeFileSync(
         },
         {
           id: 'kyrolll-haze',
-          name: 'KYROlll HAZE',
+          name: 'kyrolll HAZE',
           version: '1.0.0',
           tagline: 'A second catalog entry for filtering.',
           description: 'UI smoke search and format fixture.',
@@ -136,7 +136,7 @@ process.env.KYROLLL_AUTO_PLUGIN_SYNC = 'off';
 
 const { app } = require('electron');
 
-// Keep the smoke run independent from a real installed KYROlll instance.
+// Keep the smoke run independent from a real installed kyrolll instance.
 app.setPath('userData', stateDir);
 
 function assert(condition, message) {
@@ -216,7 +216,7 @@ app.on('browser-window-created', (_event, win) => {
       assert(state.updateStatus === 'UPDATE AVAILABLE', `Unexpected plugin status: ${state.updateStatus}`);
       assert(state.platform === 'mac', `Unexpected platform: ${state.platform}`);
       assert(/^Built for Apple Silicon Mac \(M-series\)$/.test(state.footer), `Unexpected footer: ${state.footer}`);
-      assert(state.titlebarBrand, 'KYROlll wordmark missing from the title bar');
+      assert(state.titlebarBrand, 'kyrolll wordmark missing from the title bar');
       assert(state.cardIndexBadges === 0, `Plugin card must not show an index badge, found ${state.cardIndexBadges}`);
 
       // Catalog hierarchy: crisp tabs, live counters, search and format filter.

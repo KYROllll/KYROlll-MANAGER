@@ -1,10 +1,10 @@
-KYROlll MANAGER  ·  TERMINAL FIX
+kyrolll MANAGER  ·  TERMINAL FIX
 ────────────────────────────────────────────────────────────
 
 ▼  COPY THE COMMAND BELOW  ▼
 
-xattr -dr com.apple.quarantine "/Applications/KYROlll"* && open -a "/Applications/KYROlll MANAGER.app"
+xattr -dr com.apple.quarantine "/Applications/kyrolll"* && open -a "/Applications/kyrolll MANAGER.app"
 
 ▼  PASTE IT IN TERMINAL AND PRESS RETURN  ▼
 
-Unblocks and launches KYROlll MANAGER.
+Unblocks and launches kyrolll MANAGER.

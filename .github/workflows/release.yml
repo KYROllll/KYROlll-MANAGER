@@ -2,7 +2,7 @@ name: Publish app release
 
 # Every push to `main` becomes a new build, and every build gets its own
 # `updateNumber`. The app version mirrors that number (`1.0.<n>`), so an
-# installed KYROlll MANAGER always compares a matching version + number pair
+# installed kyrolll MANAGER always compares a matching version + number pair
 # (src/main/appUpdate.js) and the release tag is unique. One push does:
 #   1. plan    — publishes the committed version if this number has no release
 #                yet, otherwise reads the highest updateNumber in package.json
@@ -145,7 +145,7 @@ jobs:
         run: npm run dmg:background
 
       # `dist:mac` builds arm64 and x64 in one run; both DMGs are named
-      # KYROlll-MANAGER-<version>-<arch>.dmg by package.json.
+      # kyrolll-MANAGER-<version>-<arch>.dmg by package.json.
       - name: Build the DMGs
         run: npm run dist:mac
 
@@ -289,9 +289,9 @@ jobs:
         run: |
           set -euo pipefail
           node scripts/sync-app-release-catalog.js \
-            --mac-arm64 "dist/KYROlll-MANAGER-${VERSION}-arm64.dmg" \
-            --mac-intel "dist/KYROlll-MANAGER-${VERSION}-x64.dmg" \
-            --win "dist/KYROlll-MANAGER-Setup-${VERSION}.exe"
+            --mac-arm64 "dist/kyrolll-MANAGER-${VERSION}-arm64.dmg" \
+            --mac-intel "dist/kyrolll-MANAGER-${VERSION}-x64.dmg" \
+            --win "dist/kyrolll-MANAGER-Setup-${VERSION}.exe"
 
       - name: Verify the release metadata
         run: npm run verify:build
@@ -303,17 +303,17 @@ jobs:
           set -euo pipefail
           notes="release-notes.md"
           {
-            printf 'KYROlll MANAGER %s — update %s\n\n' "$VERSION" "$UPDATE_NUMBER"
-            printf 'Delivered inside the app: KYROlll MANAGER offers this build on its next update check.\n'
+            printf 'kyrolll MANAGER %s — update %s\n\n' "$VERSION" "$UPDATE_NUMBER"
+            printf 'Delivered inside the app: kyrolll MANAGER offers this build on its next update check.\n'
           } > "$notes"
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Release $TAG already exists; refreshing its description."
-            gh release edit "$TAG" --title "KYROlll MANAGER $VERSION" --notes-file "$notes"
+            gh release edit "$TAG" --title "kyrolll MANAGER $VERSION" --notes-file "$notes"
             exit 0
           fi
           gh release create "$TAG" \
             --target "$(git rev-parse HEAD)" \
-            --title "KYROlll MANAGER $VERSION" \
+            --title "kyrolll MANAGER $VERSION" \
             --notes-file "$notes"
 
       # Assets go up before the catalogs are committed: the app HEADs the
@@ -378,7 +378,7 @@ jobs:
           # No `[skip ci]`: this push cannot start a run anyway (GITHUB_TOKEN
           # pushes are not workflow triggers), and a marker here used to make
           # the next human push with the same habit skip its own release.
-          git commit -m "Publish KYROlll MANAGER $VERSION update $UPDATE_NUMBER"
+          git commit -m "Publish kyrolll MANAGER $VERSION update $UPDATE_NUMBER"
           git fetch --quiet origin main
           if [ "$(git rev-parse origin/main)" != "$(git rev-parse HEAD)" ]; then
             git rebase origin/main

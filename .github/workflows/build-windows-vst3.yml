@@ -1,6 +1,6 @@
 name: Build Windows VST3
 
-# Compiles the real KYROlll SOUL VST3 for Windows x64 from `plugin/` with MSVC
+# Compiles the real kyrolll SOUL VST3 for Windows x64 from `plugin/` with MSVC
 # + CMake + Ninja, packages it as resources/plugins/kyrolll-soul-<version>-win.zip,
 # verifies the bundle, and records the exact size and SHA-256. With `publish`
 # enabled the archive and the catalog metadata are committed to main, which is
@@ -21,7 +21,7 @@ on:
         type: string
         required: false
       build_manager:
-        description: Also build the KYROlll MANAGER Windows installer
+        description: Also build the kyrolll MANAGER Windows installer
         type: boolean
         default: true
 
@@ -34,7 +34,7 @@ concurrency:
 
 jobs:
   windows-vst3:
-    name: KYROlll SOUL VST3 (x86_64)
+    name: kyrolll SOUL VST3 (x86_64)
     runs-on: windows-latest
     steps:
       - name: Check out the repository
@@ -75,7 +75,7 @@ jobs:
           path: build/plugin/JUCE
           key: juce-8.0.15-${{ runner.os }}
 
-      - name: Build KYROlll SOUL and run the DSP suite
+      - name: Build kyrolll SOUL and run the DSP suite
         run: node scripts/build-juce-plugin.js --test
 
       - name: Package the Windows VST3 payload
@@ -94,7 +94,7 @@ jobs:
           "archive=$archive" >> $env:GITHUB_OUTPUT
           "version=$($report.version)" >> $env:GITHUB_OUTPUT
           $summary = @(
-            "### KYROlll SOUL $($report.version) — Windows VST3",
+            "### kyrolll SOUL $($report.version) — Windows VST3",
             "",
             "- Archive: $archive",
             "- Size: $size bytes",
@@ -125,7 +125,7 @@ jobs:
             echo "Windows payload already published; nothing to commit."
             exit 0
           fi
-          git commit -m "Publish the KYROlll SOUL ${{ steps.package.outputs.version }} Windows VST3 (${{ steps.package.outputs.size }} bytes, sha256 ${{ steps.package.outputs.sha256 }})."
+          git commit -m "Publish the kyrolll SOUL ${{ steps.package.outputs.version }} Windows VST3 (${{ steps.package.outputs.size }} bytes, sha256 ${{ steps.package.outputs.sha256 }})."
           git pull --rebase origin main
           git push origin HEAD:main
 
@@ -140,7 +140,7 @@ jobs:
             --clobber
 
   windows-manager:
-    name: KYROlll MANAGER installer (NSIS x64)
+    name: kyrolll MANAGER installer (NSIS x64)
     needs: windows-vst3
     if: ${{ inputs.build_manager }}
     runs-on: windows-latest

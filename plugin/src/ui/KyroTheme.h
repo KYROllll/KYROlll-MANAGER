@@ -8,7 +8,7 @@
 namespace kyro::theme
 {
 //==============================================================================
-// KYROlll SOUL wears one surface: deep matte black, pure white line work and a
+// kyrolll SOUL wears one surface: deep matte black, pure white line work and a
 // cool silver hierarchy. Every colour is an equal-channel grey, so the panel
 // reads as one machined instrument. The plug-in has its own palette and is
 // deliberately not part of the storefront's rules.
@@ -33,7 +33,7 @@ inline juce::Font display (float height, bool bold = false)
 
 /**
     The wordmark face. The identity is a heavy geometric grotesque, so the
-    system's Avenir Next Heavy is the closest available match to the KYROlll
+    system's Avenir Next Heavy is the closest available match to the kyrolll
     logotype; if the machine lacks it, a bold sans keeps the mark solid.
 */
 inline juce::Font wordmark (float height)

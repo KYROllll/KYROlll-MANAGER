@@ -48,10 +48,10 @@ function appReleaseKey(update) {
    banner, the notification toast and the download progress never disagree. */
 function appReleaseLabel(update) {
   const version = update?.latestVersion || '';
-  if (!version) return 'KYROlll MANAGER';
+  if (!version) return 'kyrolll MANAGER';
   return update.updateNumber != null
-    ? `KYROlll MANAGER ${version} (update ${update.updateNumber})`
-    : `KYROlll MANAGER ${version}`;
+    ? `kyrolll MANAGER ${version} (update ${update.updateNumber})`
+    : `kyrolll MANAGER ${version}`;
 }
 
 const $ = (selector) => document.querySelector(selector);
@@ -155,13 +155,13 @@ if (reducedMotion.addEventListener) {
 const WORDMARK_SRC = '../assets/kyrolll-wordmark.svg';
 
 function wordmark(modifier) {
-  return `<img class="brand-wordmark-img ${modifier}" src="${WORDMARK_SRC}" alt="KYROlll" />`;
+  return `<img class="brand-wordmark-img ${modifier}" src="${WORDMARK_SRC}" alt="kyrolll" />`;
 }
 
 const WORDMARK_IMG = wordmark('brand-wordmark-img--inline');
 
 function brandTitle(value) {
-  return escapeHtml(value).replace(/KYROlll/g, WORDMARK_IMG);
+  return escapeHtml(value).replace(/kyrolll/g, WORDMARK_IMG);
 }
 
 function formatDate(value) {
@@ -429,7 +429,7 @@ function renderAppDownloadState(update) {
     const release = appReleaseLabel(update);
     button.disabled = true;
     button.textContent = percent ? `Downloading ${percent}%` : 'Downloading…';
-    button.title = `Downloading ${release} inside KYROlll MANAGER…`;
+    button.title = `Downloading ${release} inside kyrolll MANAGER…`;
     setReveal(false);
     progress.hidden = false;
     progress.textContent = appDownload.total
@@ -482,7 +482,7 @@ function renderAppDownloadState(update) {
   button.title = installerUrl || 'No download link has been published yet.';
   setReveal(false);
   progress.hidden = false;
-  progress.textContent = `${appReleaseLabel(update)} is ready to download — the ${appInstallerFormat()} installer downloads inside KYROlll MANAGER${update.size ? ` · ${formatSize(update.size)}` : ''}.`;
+  progress.textContent = `${appReleaseLabel(update)} is ready to download — the ${appInstallerFormat()} installer downloads inside kyrolll MANAGER${update.size ? ` · ${formatSize(update.size)}` : ''}.`;
 }
 
 function renderAppUpdate() {
@@ -507,7 +507,7 @@ function renderAppUpdate() {
   if (notes.length) {
     notesEl.innerHTML = `<ul>${notes.map((note) => `<li>${brandTitle(note)}</li>`).join('')}</ul>`;
   } else {
-    notesEl.innerHTML = `<p>Download the latest KYROlll MANAGER installer for ${escapeHtml(platformLabel())} (${escapeHtml(appInstallerFormat())}) to get the newest fixes and features.</p>`;
+    notesEl.innerHTML = `<p>Download the latest kyrolll MANAGER installer for ${escapeHtml(platformLabel())} (${escapeHtml(appInstallerFormat())}) to get the newest fixes and features.</p>`;
   }
 
   renderAppDownloadState(update);
@@ -552,7 +552,7 @@ function renderPluginSync() {
     const failed = result.failed || [];
     if (updated.length) {
       const list = updated.map((entry) => `${entry.name} v${entry.fromVersion} → v${entry.toVersion}`).join(', ');
-      const why = result.trigger === 'app-update' ? 'after the KYROlll MANAGER update' : 'from the latest catalog';
+      const why = result.trigger === 'app-update' ? 'after the kyrolll MANAGER update' : 'from the latest catalog';
       lines.push(
         `${updated.length === 1 ? 'Plug-in' : 'Plug-ins'} automatically updated to the latest version ${why}: ${list}.`
       );
@@ -600,7 +600,7 @@ async function recheckAppUpdate() {
 
   const next = snapshot?.appUpdate;
   if (!next || !next.updateAvailable) {
-    showToast('KYROlll MANAGER is up to date.');
+    showToast('kyrolll MANAGER is up to date.');
     return;
   }
   if (!appInstallerUrl(next)) {
@@ -937,7 +937,7 @@ function renderDetail(pluginId) {
 
 function renderFooter() {
   if (!snapshot) return;
-  $('#app-version').innerHTML = `<img class="brand-logo-img--footer" src="../assets/kyrolll-manager-logo.png" alt="KYROlll MANAGER" />${snapshot.appVersion ? ` <span class="footer-version">${escapeHtml(snapshot.appVersion)}</span>` : ''}`;
+  $('#app-version').innerHTML = `<img class="brand-logo-img--footer" src="../assets/kyrolll-manager-logo.png" alt="kyrolll MANAGER" />${snapshot.appVersion ? ` <span class="footer-version">${escapeHtml(snapshot.appVersion)}</span>` : ''}`;
   $('#platform-label').textContent = `Built for ${platformLabel()}`;
 }
 

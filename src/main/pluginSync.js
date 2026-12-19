@@ -8,7 +8,7 @@ const plugins = require('./plugins');
 /**
  * Automatic plug-in sync.
  *
- * When KYROlll MANAGER updates, or a launch/refresh finds that the catalog
+ * When kyrolll MANAGER updates, or a launch/refresh finds that the catalog
  * offers a newer version of a plug-in that is already installed, the old
  * bundles are removed and the latest version is installed. Plug-ins without
  * any bundle on disk are never installed here: a deliberate uninstall stays

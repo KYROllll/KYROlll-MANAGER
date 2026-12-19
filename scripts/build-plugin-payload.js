@@ -1,11 +1,11 @@
 'use strict';
 
 /**
- * Packages the app-managed KYROlll SOUL plug-in that ships inside KYROlll.
+ * Packages the app-managed kyrolll SOUL plug-in that ships inside kyrolll.
  *
  * macOS payload — built from the real JUCE plug-in in `plugin/`:
- *   KYROlll SOUL.component  AUv2 (KYROlll manufacturer, KYROlll SOUL product)
- *   KYROlll SOUL.vst3       VST3 module with the plug-in's own moduleinfo.json
+ *   kyrolll SOUL.component  AUv2 (kyrolll manufacturer, kyrolll SOUL product)
+ *   kyrolll SOUL.vst3       VST3 module with the plug-in's own moduleinfo.json
  * Both bundles are universal Mach-O and ad-hoc signed so arm64 hosts load them.
  *
  * Windows payload — the same `plugin/` sources compiled with MSVC into a VST3
@@ -41,12 +41,12 @@ const MIN_COMPILED_VST3_BYTES = 1024 * 1024;
 
 /**
  * Plugin packages are versioned files in the repository. The catalog points
- * at the raw GitHub URL so an already-installed KYROlll MANAGER can download
+ * at the raw GitHub URL so an already-installed kyrolll MANAGER can download
  * a newly published plug-in without waiting for an app update. The bundled
  * app:// archive stays as the offline fallback.
  */
 const REPOSITORY_RAW_BASE =
-  'https://raw.githubusercontent.com/KYROllll/KYROlll-MANAGER/main/resources/plugins/';
+  'https://raw.githubusercontent.com/KYROllll/kyrolll-MANAGER/main/resources/plugins/';
 
 const catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
 
@@ -60,7 +60,7 @@ function vst3ModuleInfo(plugin) {
     Version: plugin.version,
     BundleId: `${plugin.identifier}.vst3`,
     'Factory Info': {
-      Vendor: 'KYROlll',
+      Vendor: 'kyrolll',
       URL: 'https://kyrolll.store',
       'E-Mail': 'support@kyrolll.store',
       Flags: 'kNoFlags',
@@ -72,7 +72,7 @@ function vst3ModuleInfo(plugin) {
         CID: 'ABCDEF019182FAEB4B59524F4B736F75',
         Category: 'Audio Module Class',
         Name: plugin.name,
-        Vendor: 'KYROlll',
+        Vendor: 'kyrolll',
         Version: plugin.version,
         SDKVersion: 'VST 3.8.0',
         'Sub Categories': ['Fx'],
@@ -229,7 +229,7 @@ function main() {
     process.exit(1);
   }
   if (!IS_MAC && !IS_WINDOWS) {
-    console.error('The KYROlll SOUL payloads build on macOS (AU + VST3) or Windows (VST3).');
+    console.error('The kyrolll SOUL payloads build on macOS (AU + VST3) or Windows (VST3).');
     process.exit(1);
   }
   fs.mkdirSync(outDir, { recursive: true });

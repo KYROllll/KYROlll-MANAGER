@@ -167,7 +167,7 @@ function normalizeApp(raw) {
   const downloads = normalizeDownloads(raw);
   const releaseNotes = normalizeReleaseNotes(raw);
   return {
-    name: typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : 'KYROlll MANAGER',
+    name: typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : 'kyrolll MANAGER',
     latestVersion: version.replace(/^v/i, ''),
     updateNumber: normalizeUpdateNumber(raw.updateNumber ?? raw.buildNumber),
     releasedAt: typeof raw.releasedAt === 'string' ? raw.releasedAt : typeof raw.published_at === 'string' ? raw.published_at : null,
@@ -255,7 +255,7 @@ async function refresh() {
   try {
     const body = await fetchText(config.catalogUrl, config.requestTimeoutMs, {
       Accept: 'application/json',
-      'User-Agent': 'KYROlll-Hub',
+      'User-Agent': 'kyrolll-Hub',
     });
     const parsed = JSON.parse(body);
     const catalog = normalizeCatalog(parsed);

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-# The shipping version is owned by KYROlll MANAGER's catalog.json and passed in
+# The shipping version is owned by kyrolll MANAGER's catalog.json and passed in
 # by scripts/build-juce-plugin.js. The VERSION file is the maintainer default.
 if(NOT DEFINED KYRO_SOUL_VERSION)
     file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" KYRO_SOUL_VERSION LIMIT_COUNT 1)
@@ -53,7 +53,7 @@ juce_add_binary_data(KyroSoulBrandData
 #-------------------------------------------------------------------------------
 # The plug-in
 #
-# KYROlll MANAGER ships AU + VST3. The 4-character codes are the ones every
+# kyrolll MANAGER ships AU + VST3. The 4-character codes are the ones every
 # published build has used (`KYRO` / `Ksou`): host-side plug-in state, Logic's
 # scan cache and `auval -v aufx Ksou KYRO` all key off them, so they must not
 # drift even though the display names are longer.
@@ -62,8 +62,8 @@ set(KYRO_SOUL_FORMATS "AU VST3" CACHE STRING "JUCE plug-in formats to build")
 separate_arguments(KYRO_SOUL_FORMATS)
 
 juce_add_plugin(KyroSoul
-    PRODUCT_NAME                "KYROlll SOUL"
-    COMPANY_NAME                "KYROlll"
+    PRODUCT_NAME                "kyrolll SOUL"
+    COMPANY_NAME                "kyrolll"
     BUNDLE_ID                   "store.kyroill.soul"
     VERSION                     ${PROJECT_VERSION}
     PLUGIN_MANUFACTURER_CODE    KYRO
@@ -85,7 +85,7 @@ juce_add_plugin(KyroSoul
 if(APPLE)
     add_custom_command(TARGET KyroSoul_AU POST_BUILD
         COMMAND codesign --force --deep --sign - "$<TARGET_FILE_DIR:KyroSoul_AU>/../.."
-        COMMENT "Signing KYROlll SOUL.component (ad-hoc)")
+        COMMENT "Signing kyrolll SOUL.component (ad-hoc)")
 endif()
 
 target_sources(KyroSoul PRIVATE

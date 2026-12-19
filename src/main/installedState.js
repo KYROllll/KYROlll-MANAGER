@@ -13,7 +13,7 @@ const { stateFile } = require('./paths');
  *       "version": "1.2.0",
  *       "installedAt": "2026-11-24T10:00:00.000Z",
  *       "sourceUrl": "https://...",
- *       "bundles": [{ "format": "AU", "path": "/Users/.../KYROlll SOUL.component" }]
+ *       "bundles": [{ "format": "AU", "path": "/Users/.../kyrolll SOUL.component" }]
  *     }
  *   }
  * }

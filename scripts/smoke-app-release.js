@@ -33,7 +33,7 @@ for (const dir of [stateDir, downloadsDir, auDir, vstDir]) fs.mkdirSync(dir, { r
 // A bare Electron test process reports Electron's version, so the fixture
 // release must be far newer to count as an update.
 const releaseVersion = '999.0.0';
-const installerName = `KYROlll-MANAGER-${releaseVersion}-arm64.dmg`;
+const installerName = `kyrolll-MANAGER-${releaseVersion}-arm64.dmg`;
 const installerBytes = Buffer.alloc(640 * 1024, 9);
 
 let origin = '';
@@ -41,10 +41,10 @@ const server = http.createServer((req, res) => {
   if (req.url === '/releases/latest') {
     const body = JSON.stringify({
       tag_name: `v${releaseVersion}`,
-      name: `KYROlll MANAGER ${releaseVersion}`,
+      name: `kyrolll MANAGER ${releaseVersion}`,
       published_at: '2026-11-26T00:00:00Z',
       body: '- New in-app installer handoff\n- Faster plug-in updates',
-      html_url: `https://github.com/KYROllll/KYROlll-MANAGER/releases/tag/v${releaseVersion}`,
+      html_url: `https://github.com/KYROllll/kyrolll-MANAGER/releases/tag/v${releaseVersion}`,
       assets: [
         {
           name: installerName,
@@ -52,8 +52,8 @@ const server = http.createServer((req, res) => {
           size: installerBytes.length,
         },
         {
-          name: `KYROlll-MANAGER-Setup-${releaseVersion}.exe`,
-          browser_download_url: `${origin}/KYROlll-MANAGER-Setup-${releaseVersion}.exe`,
+          name: `kyrolll-MANAGER-Setup-${releaseVersion}.exe`,
+          browser_download_url: `${origin}/kyrolll-MANAGER-Setup-${releaseVersion}.exe`,
           size: installerBytes.length,
         },
       ],
@@ -93,16 +93,16 @@ server.listen(0, '127.0.0.1', () => {
           releasedAt: '2026-11-25',
           releaseNotes: ['Catalog app note'],
           downloads: {
-            macArm64: { url: 'https://example.com/KYROlll-MANAGER-1.0.0-arm64.dmg' },
-            macIntel: { url: 'https://example.com/KYROlll-MANAGER-1.0.0-x64.dmg' },
-            win: { url: 'https://example.com/KYROlll-MANAGER-Setup-1.0.0.exe' },
+            macArm64: { url: 'https://example.com/kyrolll-MANAGER-1.0.0-arm64.dmg' },
+            macIntel: { url: 'https://example.com/kyrolll-MANAGER-1.0.0-x64.dmg' },
+            win: { url: 'https://example.com/kyrolll-MANAGER-Setup-1.0.0.exe' },
           },
-          downloadPage: 'https://github.com/KYROllll/KYROlll-MANAGER/releases/latest',
+          downloadPage: 'https://github.com/KYROllll/kyrolll-MANAGER/releases/latest',
         },
         plugins: [
           {
             id: 'kyrolll-soul',
-            name: 'KYROlll SOUL',
+            name: 'kyrolll SOUL',
             version: '1.4.0',
             formats: ['AU', 'VST3'],
             identifier: 'store.kyrolll.soul',

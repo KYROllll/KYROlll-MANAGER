@@ -8,7 +8,7 @@
 namespace kyro
 {
 /**
-    The KYROlll flower, printed clean in white on the black panel: no badge, no
+    The kyrolll flower, printed clean in white on the black panel: no badge, no
     disc and no weathering. The embedded mark is tinted to pure white once, and
     a hairline frame with registration ticks gives it a technical mount.
 */

@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Advances the release number an installed KYROlll MANAGER compares itself to.
+ * Advances the release number an installed kyrolll MANAGER compares itself to.
  *
  * The app version is derived from the update number: update 3 is version
  * `1.0.3`, update 4 is `1.0.4`, and so on. `src/main/appUpdate.js` compares

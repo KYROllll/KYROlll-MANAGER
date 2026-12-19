@@ -6,7 +6,7 @@
 
 //==============================================================================
 /**
-    KYROlll SOUL — one knob of vintage sample character.
+    kyrolll SOUL — one knob of vintage sample character.
 
     The processor owns nothing but the parameter tree and the JUCE-free engine;
     every decision about the sound lives in `src/core/`.
@@ -27,7 +27,7 @@ public:
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
 
-    const juce::String getName() const override { return "KYROlll SOUL"; }
+    const juce::String getName() const override { return "kyrolll SOUL"; }
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }

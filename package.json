@@ -1,12 +1,12 @@
 {
   "name": "kyrolll",
-  "productName": "KYROlll MANAGER",
+  "productName": "kyrolll MANAGER",
   "version": "1.0.22",
   "updateNumber": 22,
-  "description": "KYROlll MANAGER — installer, updater and plugin manager for KYROlll audio plugins.",
+  "description": "kyrolll MANAGER — installer, updater and plugin manager for kyrolll audio plugins.",
   "private": true,
   "license": "UNLICENSED",
-  "author": "KYROlll",
+  "author": "kyrolll",
   "main": "src/main/main.js",
   "scripts": {
     "start": "electron .",
@@ -46,9 +46,9 @@
     "electron-builder": "^26.18.0"
   },
   "build": {
-    "appId": "com.kyrolll.KYROlll",
-    "productName": "KYROlll MANAGER",
-    "copyright": "Copyright © 2026 KYROlll",
+    "appId": "com.kyrolll.kyrolll",
+    "productName": "kyrolll MANAGER",
+    "copyright": "Copyright © 2026 kyrolll",
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -64,7 +64,7 @@
       "target": [
         "dmg"
       ],
-      "artifactName": "KYROlll-MANAGER-${version}-${arch}.${ext}",
+      "artifactName": "kyrolll-MANAGER-${version}-${arch}.${ext}",
       "darkModeSupport": true
     },
     "dmg": {
@@ -93,7 +93,7 @@
         }
       ],
       "iconSize": 96,
-      "title": "KYROlll MANAGER ${version}"
+      "title": "kyrolll MANAGER ${version}"
     },
     "win": {
       "icon": "build/icon.png",
@@ -106,7 +106,7 @@
           ]
         }
       ],
-      "artifactName": "KYROlll-MANAGER-Setup-${version}.${ext}"
+      "artifactName": "kyrolll-MANAGER-Setup-${version}.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -114,7 +114,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "KYROlll MANAGER"
+      "shortcutName": "kyrolll MANAGER"
     }
   }
 }

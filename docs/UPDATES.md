@@ -1,27 +1,27 @@
-# Publishing KYROlll MANAGER updates
+# Publishing kyrolll MANAGER updates
 
-KYROlll MANAGER has two independent update paths:
+kyrolll MANAGER has two independent update paths:
 
 | What | Source of truth | Checked by |
 | --- | --- | --- |
-| **KYROlll SOUL plug-in** | `catalog.json` (`plugins[]`) | catalog refresh on launch, every 6 hours, or the refresh button |
-| **KYROlll MANAGER app** | GitHub `releases/latest` (plus the catalog `app` block as a fallback) | release-feed check on launch, every 6 hours, or the refresh button |
+| **kyrolll SOUL plug-in** | `catalog.json` (`plugins[]`) | catalog refresh on launch, every 6 hours, or the refresh button |
+| **kyrolll MANAGER app** | GitHub `releases/latest` (plus the catalog `app` block as a fallback) | release-feed check on launch, every 6 hours, or the refresh button |
 
 Both paths surface an in-app banner/card and let the user finish the update
-without leaving KYROlll MANAGER.
+without leaving kyrolll MANAGER.
 
 ---
 
 ## 1. Publish a higher plug-in version
 
-The current catalog ships **KYROlll SOUL 1.4.2**. To publish, for example,
+The current catalog ships **kyrolll SOUL 1.4.2**. To publish, for example,
 1.5.0:
 
 ```bash
 npm run plugin:release -- 1.5.0
 npm run verify:payload
 git add catalog.json resources/catalog.fallback.json resources/plugins resources/demo
-git commit -m "Publish KYROlll SOUL 1.5.0"
+git commit -m "Publish kyrolll SOUL 1.5.0"
 git push origin main
 ```
 
@@ -76,7 +76,7 @@ What the workflow does on `windows-latest`:
 
 To publish a Windows build: **Actions → Build Windows VST3 → Run workflow**.
 `publish` and `build_manager` default to on; leave `release_tag` empty unless
-the release already exists. The job also builds the KYROlll MANAGER NSIS
+the release already exists. The job also builds the kyrolll MANAGER NSIS
 installer (`npm run dist:win`) and uploads it as
 `kyrolll-manager-windows-installer` for release attachment.
 
@@ -90,7 +90,7 @@ node scripts/verify-plugin-payload.js
 ### The Windows manager
 
 `npm run dist:win` builds the x64 NSIS installer
-(`release/KYROlll-MANAGER-Setup-<version>.exe`). Plug-ins go to the standard
+(`release/kyrolll-MANAGER-Setup-<version>.exe`). Plug-ins go to the standard
 machine-wide VST3 folder, `C:\Program Files\Common Files\VST3` (or
 `%KYROLLL_VST3_DIR%`), which needs administrator rights; `package.json` sets
 `win.requestedExecutionLevel` to `highestAvailable` so an admin account can
@@ -108,11 +108,11 @@ sheet and visibly runs:
    checksum and size verification.
 2. **Extracting archive** — per-entry progress and a final
    `Extracted 18 files · 35.4 MB`.
-3. **Installing AU & VST3 bundles** — `Placed KYROlll SOUL.component · AU`,
-   `Placed KYROlll SOUL.vst3 · VST3`.
+3. **Installing AU & VST3 bundles** — `Placed kyrolll SOUL.component · AU`,
+   `Placed kyrolll SOUL.vst3 · VST3`.
 4. **Updating local state** — writes `installed.json`.
 5. **Finished** — the sheet lists the exact OS destinations, e.g.
-   `~/Library/Audio/Plug-Ins/Components/KYROlll SOUL.component`.
+   `~/Library/Audio/Plug-Ins/Components/kyrolll SOUL.component`.
 
 The old bundles are staged and swapped with a backup, so a failed update never
 leaves a half-written plug-in behind. No staging/backup folders remain after a
@@ -122,7 +122,7 @@ successful run.
 
 The installed app may predate the new plug-in version, so its bundled
 `app://plugins/…` archive is the old version. The catalog therefore uses a
-versioned HTTPS URL as the primary source. Any installed KYROlll MANAGER can
+versioned HTTPS URL as the primary source. Any installed kyrolll MANAGER can
 download it and verify the SHA-256 checksum. The bundled `app://` archive is
 used as an offline fallback when the HTTPS source is unavailable.
 
@@ -153,7 +153,7 @@ An installed build compares the version first and the `updateNumber` as a
 tie-breaker (`src/main/appUpdate.js`). Keeping them aligned means the in-app
 banner, the release tag and the installer filenames can never name different
 releases. The release feed is
-`https://api.github.com/repos/KYROllll/KYROlll-MANAGER/releases/latest`.
+`https://api.github.com/repos/KYROllll/kyrolll-MANAGER/releases/latest`.
 
 Numbering is **strictly sequential**: a release may re-publish the current
 number or move on by exactly one, never further. `scripts/bump-app-update-number.js`
@@ -199,9 +199,9 @@ notices the higher number on its next check and offers the update.
      accepts the current number or the next one, so the packaged app carries
      both the number and its matching version. Then
      `npm run verify:build` and `npm run dist:mac` / `npm run dist:win` produce
-     `KYROlll-MANAGER-1.0.<n>-arm64.dmg` (Apple Silicon),
-     `KYROlll-MANAGER-1.0.<n>-x64.dmg` (Intel) and
-     `KYROlll-MANAGER-Setup-1.0.<n>.exe`.
+     `kyrolll-MANAGER-1.0.<n>-arm64.dmg` (Apple Silicon),
+     `kyrolll-MANAGER-1.0.<n>-x64.dmg` (Intel) and
+     `kyrolll-MANAGER-Setup-1.0.<n>.exe`.
    - **Publish** uploads the three installers to the `v<version>` release
      (replacing the assets when the tag exists), hashes them, and writes their
      real `size` and `sha256` into `catalog.json` and
@@ -235,12 +235,12 @@ notices the higher number on its next check and offers the update.
    npm run dmg:background                   # the DMG plate names the new version
    npm run dist:all
    node scripts/sync-app-release-catalog.js \
-     --mac-arm64 release/KYROlll-MANAGER-1.0.4-arm64.dmg \
-     --mac-intel release/KYROlll-MANAGER-1.0.4-x64.dmg \
-     --win       release/KYROlll-MANAGER-Setup-1.0.4.exe
+     --mac-arm64 release/kyrolll-MANAGER-1.0.4-arm64.dmg \
+     --mac-intel release/kyrolll-MANAGER-1.0.4-x64.dmg \
+     --win       release/kyrolll-MANAGER-Setup-1.0.4.exe
    gh release upload v1.0.4 release/*.dmg release/*.exe --clobber
    git add package.json package-lock.json catalog.json resources/catalog.fallback.json build
-   git commit -m "Publish KYROlll MANAGER 1.0.4 update 4"
+   git commit -m "Publish kyrolll MANAGER 1.0.4 update 4"
    git push origin main
    ```
 
@@ -254,10 +254,10 @@ notices the higher number on its next check and offers the update.
 
 ### What the user sees
 
-On the next check, KYROlll MANAGER shows the app-update banner with the exact
+On the next check, kyrolll MANAGER shows the app-update banner with the exact
 release it found — `v1.0.3 → v1.0.4 · UPDATE 4` — the title
-`KYROlll MANAGER 1.0.4 is available`, and the release notes. The detection
-message and every download-progress line repeat `KYROlll MANAGER 1.0.4
+`kyrolll MANAGER 1.0.4 is available`, and the release notes. The detection
+message and every download-progress line repeat `kyrolll MANAGER 1.0.4
 (update 4)`, so the version and update number are always in sync. Clicking
 **Download Update (DMG)**
 streams the installer inside the app with a percentage and MB counter, then
@@ -313,14 +313,14 @@ The macOS packages are the compiled plug-in itself — every byte comes from
 macOS (`kyrolll-soul-<version>-mac.zip`):
 
 ```
-KYROlll SOUL.component/Contents/MacOS/KYROlll SOUL          universal Mach-O (arm64 + x86_64)
-KYROlll SOUL.component/Contents/Info.plist                  KYROlll: KYROlll SOUL · aufx · Ksou · KYRO
-KYROlll SOUL.vst3/Contents/MacOS/KYROlll SOUL                universal Mach-O
-KYROlll SOUL.vst3/Contents/Resources/moduleinfo.json        written by the plug-in build
+kyrolll SOUL.component/Contents/MacOS/kyrolll SOUL          universal Mach-O (arm64 + x86_64)
+kyrolll SOUL.component/Contents/Info.plist                  kyrolll: kyrolll SOUL · aufx · Ksou · KYRO
+kyrolll SOUL.vst3/Contents/MacOS/kyrolll SOUL                universal Mach-O
+kyrolll SOUL.vst3/Contents/Resources/moduleinfo.json        written by the plug-in build
 ```
 
-The AU name is `KYROlll: KYROlll SOUL` because hosts split it at the colon:
-Logic Pro shows a **KYROlll** folder containing **KYROlll SOUL**. The
+The AU name is `kyrolll: kyrolll SOUL` because hosts split it at the colon:
+Logic Pro shows a **kyrolll** folder containing **kyrolll SOUL**. The
 4-character codes (`KYRO`, `Ksou`) never change, so existing sessions,
 the Logic scan cache and `auval -v aufx Ksou KYRO` keep working.
 
@@ -328,9 +328,9 @@ Windows (`kyrolll-soul-<version>-win.zip`), produced by the workflow or by
 `npm run plugin:package` on a Windows host:
 
 ```
-KYROlll SOUL.vst3/Contents/x86_64-win/KYROlll SOUL.vst3     compiled PE32+ x64 module
+kyrolll SOUL.vst3/Contents/x86_64-win/kyrolll SOUL.vst3     compiled PE32+ x64 module
   exports: GetPluginFactory, InitDll, ExitDll
-KYROlll SOUL.vst3/Contents/Resources/moduleinfo.json        written by the plug-in build
+kyrolll SOUL.vst3/Contents/Resources/moduleinfo.json        written by the plug-in build
 ```
 
 The compiled module is several megabytes. `npm run verify:payload` reads the PE

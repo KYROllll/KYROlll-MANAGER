@@ -1,16 +1,16 @@
 'use strict';
 
 /**
- * Structural verification of the shipped KYROlll SOUL payloads.
+ * Structural verification of the shipped kyrolll SOUL payloads.
  *
  * Opens the real archives referenced by catalog.json and asserts that both
  * platforms contain genuine bundle layouts built from the plug-in in `plugin/`,
  * not placeholder text:
  *
- *   macOS  : KYROlll SOUL.component (AUv2) + KYROlll SOUL.vst3 (VST3), each with
- *            a universal Mach-O in Contents/MacOS, the KYROlll: KYROlll SOUL
+ *   macOS  : kyrolll SOUL.component (AUv2) + kyrolll SOUL.vst3 (VST3), each with
+ *            a universal Mach-O in Contents/MacOS, the kyrolll: kyrolll SOUL
  *            AudioComponents entry, and the exported factory the plist names.
- *   Windows: KYROlll SOUL.vst3 with a compiled PE32+ x64 module in
+ *   Windows: kyrolll SOUL.vst3 with a compiled PE32+ x64 module in
  *            Contents/x86_64-win that exports GetPluginFactory. A module shell
  *            fails this check: the Windows download is only published once the
  *            real MSVC build exists.
@@ -135,8 +135,8 @@ async function checkMac(plugin, archive, version) {
     check('AU Info.plist registers AudioComponents', Array.isArray(plist.AudioComponents));
     // Hosts such as Logic Pro split this string at the colon: before it is the
     // manufacturer folder, after it the plug-in entry.
-    check('AU AudioComponents name is "KYROlll: KYROlll SOUL"', component.name === 'KYROlll: KYROlll SOUL', component.name);
-    check('AU AudioComponents description is "KYROlll SOUL"', component.description === 'KYROlll SOUL', component.description);
+    check('AU AudioComponents name is "kyrolll: kyrolll SOUL"', component.name === 'kyrolll: kyrolll SOUL', component.name);
+    check('AU AudioComponents description is "kyrolll SOUL"', component.description === 'kyrolll SOUL', component.description);
     check(
       'AU AudioComponents keeps the KYRO manufacturer and Ksou subtype',
       component.manufacturer === 'KYRO' && component.subtype === 'Ksou' && component.type === 'aufx'
@@ -161,8 +161,8 @@ async function checkMac(plugin, archive, version) {
 
     // The real plug-in carries its interface, so it must bring JUCE plus the
     // DSP engine, not a thin shell.
-    const embedded = fs.readFileSync(binary).includes(Buffer.from('KYROlll SOUL'));
-    check('AU binary carries the KYROlll SOUL interface', embedded);
+    const embedded = fs.readFileSync(binary).includes(Buffer.from('kyrolll SOUL'));
+    check('AU binary carries the kyrolll SOUL interface', embedded);
   }
 
   if (vst3) {
@@ -177,9 +177,9 @@ async function checkMac(plugin, archive, version) {
     if (fs.existsSync(moduleInfo)) {
       const info = readModuleInfo(moduleInfo);
       check('VST3 moduleinfo version matches catalog', info.Version === version, info.Version);
-      check('VST3 moduleinfo names KYROlll SOUL', info.Name === plugin.name, info.Name);
+      check('VST3 moduleinfo names kyrolll SOUL', info.Name === plugin.name, info.Name);
       check('VST3 moduleinfo describes an Audio Module Class', info.Classes?.[0]?.Category === 'Audio Module Class');
-      check('VST3 moduleinfo is a KYROlll plug-in', info['Factory Info']?.Vendor === 'KYROlll');
+      check('VST3 moduleinfo is a kyrolll plug-in', info['Factory Info']?.Vendor === 'kyrolll');
     }
   }
 
@@ -228,7 +228,7 @@ async function checkWindows(plugin, archive, version) {
   if (fs.existsSync(moduleInfo)) {
     const info = readModuleInfo(moduleInfo);
     check('Windows moduleinfo version matches catalog', info.Version === version, info.Version);
-    check('Windows moduleinfo names KYROlll SOUL', info.Name === plugin.name, info.Name);
+    check('Windows moduleinfo names kyrolll SOUL', info.Name === plugin.name, info.Name);
     // JUCE writes the class id but no BundleId; accept either as the identity.
     check(
       'Windows moduleinfo carries a plug-in identity',
@@ -254,7 +254,7 @@ async function main() {
     const catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
     const fallback = JSON.parse(fs.readFileSync(fallbackPath, 'utf8'));
     const plugin = catalog.plugins.find((entry) => entry.id === 'kyrolll-soul');
-    check('catalog has KYROlll SOUL', Boolean(plugin));
+    check('catalog has kyrolll SOUL', Boolean(plugin));
     if (!plugin) return;
 
     const fallbackPlugin = fallback.plugins.find((entry) => entry.id === 'kyrolll-soul');

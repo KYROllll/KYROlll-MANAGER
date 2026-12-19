@@ -28,8 +28,8 @@ for (const dir of [stateDir, downloadsDir, auDir, vstDir]) fs.mkdirSync(dir, { r
 
 // A bare Electron test process reports Electron's version (33.x) as the app
 // version, so the fixture release must be far newer to count as an update.
-const installerName = 'KYROlll-MANAGER-999.0.0-arm64.dmg';
-const missingName = 'KYROlll-MANAGER-999.0.0-arm64-missing.dmg';
+const installerName = 'kyrolll-MANAGER-999.0.0-arm64.dmg';
+const missingName = 'kyrolll-MANAGER-999.0.0-arm64-missing.dmg';
 const installerBytes = Buffer.alloc(512 * 1024, 7);
 
 let origin = '';
@@ -77,7 +77,7 @@ server.listen(0, '127.0.0.1', () => {
         plugins: [
           {
             id: 'kyrolll-soul',
-            name: 'KYROlll SOUL',
+            name: 'kyrolll SOUL',
             version: '1.3.0',
             formats: ['AU', 'VST3'],
             identifier: 'store.kyrolll.soul',

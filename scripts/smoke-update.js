@@ -55,7 +55,7 @@ function writeCatalog(version) {
     plugins: [
       {
         id: 'kyrolll-soul',
-        name: 'KYROlll SOUL',
+        name: 'kyrolll SOUL',
         version,
         tagline: 'Analog soul, tape-worn and alive.',
         description: 'Smoke test entry.',
@@ -84,8 +84,8 @@ fs.writeFileSync(
     body: '- App release feed smoke note\n- Second app note',
     html_url: 'https://github.com/kyrolll/kyrolll/releases/tag/v1.2.0',
     assets: [
-      { name: 'KYROlll-1.2.0.dmg', browser_download_url: 'https://example.com/KYROlll-1.2.0.dmg' },
-      { name: 'KYROlll-Setup-1.2.0.exe', browser_download_url: 'https://example.com/KYROlll-Setup-1.2.0.exe' },
+      { name: 'kyrolll-1.2.0.dmg', browser_download_url: 'https://example.com/kyrolll-1.2.0.dmg' },
+      { name: 'kyrolll-Setup-1.2.0.exe', browser_download_url: 'https://example.com/kyrolll-Setup-1.2.0.exe' },
     ],
   }),
   'utf8'

@@ -164,7 +164,7 @@ async function appArchivePath(url) {
     await fs.access(file);
   } catch {
     throw new InstallError(
-      `The app-managed plug-in package "${name}" is missing from this KYROlll MANAGER build. Update KYROlll and try again.`,
+      `The app-managed plug-in package "${name}" is missing from this kyrolll MANAGER build. Update kyrolll and try again.`,
       'APP_PACKAGE_MISSING'
     );
   }
@@ -305,7 +305,7 @@ async function downloadOne(plugin, url, destination, run) {
 /**
  * Try the catalog's primary URL first (the published package), then the
  * bundled app:// archive. This is what lets a catalog-only version bump work
- * on an already-installed KYROlll MANAGER while keeping offline installs.
+ * on an already-installed kyrolll MANAGER while keeping offline installs.
  */
 async function download(plugin, downloadInfo, destination, run) {
   const candidates = [];

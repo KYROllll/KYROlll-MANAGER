@@ -28,7 +28,7 @@ fs.rmSync(root, { recursive: true, force: true });
 for (const dir of [stateDir, downloadsDir, auDir, vstDir]) fs.mkdirSync(dir, { recursive: true });
 
 const releaseVersion = '999.0.0';
-const missingName = `KYROlll-MANAGER-${releaseVersion}-arm64.dmg`;
+const missingName = `kyrolll-MANAGER-${releaseVersion}-arm64.dmg`;
 let origin = '';
 
 const server = http.createServer((_req, res) => {
@@ -57,14 +57,14 @@ server.listen(0, '127.0.0.1', () => {
           downloads: {
             macArm64: { url: `${origin}/${missingName}` },
             macIntel: { url: `${origin}/${missingName}` },
-            win: { url: `${origin}/KYROlll-MANAGER-Setup-${releaseVersion}.exe` },
+            win: { url: `${origin}/kyrolll-MANAGER-Setup-${releaseVersion}.exe` },
           },
           downloadPage: `${origin}/releases/latest`,
         },
         plugins: [
           {
             id: 'kyrolll-soul',
-            name: 'KYROlll SOUL',
+            name: 'kyrolll SOUL',
             version: '1.4.2',
             formats: ['AU', 'VST3'],
             identifier: 'store.kyrolll.soul',

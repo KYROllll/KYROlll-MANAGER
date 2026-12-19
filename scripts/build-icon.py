@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the KYROlll macOS app icon from the authentic flower emblem."""
+"""Generate the kyrolll macOS app icon from the authentic flower emblem."""
 import os
 import subprocess
 import sys

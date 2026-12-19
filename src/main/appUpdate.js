@@ -8,7 +8,7 @@ const { fetchText } = require('./net-fetch');
 /**
  * App-level update check.
  *
- * The latest KYROlll desktop release can be described either by the public
+ * The latest kyrolll desktop release can be described either by the public
  * catalog ("app": { latestVersion, downloads: { mac, win } }) or by a separate
  * release feed (a small JSON document or the GitHub releases/latest payload).
  * Both are optional: with no network the bundled catalog still supplies a
@@ -140,7 +140,7 @@ async function check(currentVersion, currentUpdateNumber = null, options = {}) {
     try {
       const body = await fetchText(config.releaseFeedUrl, config.requestTimeoutMs, {
         Accept: 'application/vnd.github+json, application/json',
-        'User-Agent': 'KYROlll-Hub',
+        'User-Agent': 'kyrolll-Hub',
       });
       feed = normalizeReleaseFeed(JSON.parse(body));
       if (!feed) feedError = 'Release feed did not contain a recognizable version.';

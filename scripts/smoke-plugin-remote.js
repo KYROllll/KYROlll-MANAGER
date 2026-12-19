@@ -3,9 +3,9 @@
 /**
  * Remote plug-in package smoke test.
  *
- * Serves the real KYROlll SOUL macOS archive over local HTTP and points
+ * Serves the real kyrolll SOUL macOS archive over local HTTP and points
  * the catalog's primary download at it. This is the path an already-installed
- * KYROlll MANAGER uses when a new version is published in catalog.json: it
+ * kyrolll MANAGER uses when a new version is published in catalog.json: it
  * downloads the versioned package from the repository, verifies the checksum
  * and installs it without needing a new app build.
  *
@@ -67,7 +67,7 @@ server.listen(0, '127.0.0.1', () => {
         plugins: [
           {
             id: 'kyrolll-soul',
-            name: 'KYROlll SOUL',
+            name: 'kyrolll SOUL',
             version: pluginVersion,
             tagline: 'Analog soul, tape-worn and alive.',
             description: 'Remote package smoke entry.',

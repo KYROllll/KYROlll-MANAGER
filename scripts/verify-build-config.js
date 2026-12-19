@@ -31,7 +31,7 @@ const build = pkg.build || {};
 
 console.log('electron-builder targets');
 check('appId is set', Boolean(build.appId));
-check('productName is KYROlll MANAGER', build.productName === 'KYROlll MANAGER');
+check('productName is kyrolll MANAGER', build.productName === 'kyrolll MANAGER');
 check('main entry exists', Boolean(pkg.main) && fs.existsSync(path.join(ROOT, pkg.main)), pkg.main);
 check('mac target is DMG only', Array.isArray(build.mac?.target) && build.mac.target.length === 1 && build.mac.target[0] === 'dmg');
 check('mac artifact names include architecture', String(build.mac?.artifactName || '').includes('${arch}'));
@@ -73,8 +73,8 @@ check(
 );
 const commandSheetName = 'Terminal Fix & Launch.txt';
 const commandSheetPath = path.join(ROOT, 'build', commandSheetName);
-const legacyCommandPath = path.join(ROOT, 'build', 'Open KYROlll MANAGER.command');
-const legacyBundlePath = path.join(ROOT, 'build', 'Open KYROlll MANAGER.app');
+const legacyCommandPath = path.join(ROOT, 'build', 'Open kyrolll MANAGER.command');
+const legacyBundlePath = path.join(ROOT, 'build', 'Open kyrolll MANAGER.app');
 const launcherScriptPath = path.join(ROOT, 'scripts', 'build-dmg-launcher.js');
 const dmgContents = build.dmg?.contents || [];
 // The installer window now carries the app, the Applications link, and a clean
@@ -95,20 +95,20 @@ check(
   dmgContents.map((item) => item.path).filter(Boolean).join(', ')
 );
 check('no launch command generator is left behind', !fs.existsSync(launcherScriptPath), 'scripts/build-dmg-launcher.js');
-check('no launch command sits in build/', !fs.existsSync(legacyCommandPath), 'build/Open KYROlll MANAGER.command');
-check('no launch app bundle sits in build/', !fs.existsSync(legacyBundlePath), 'build/Open KYROlll MANAGER.app');
+check('no launch command sits in build/', !fs.existsSync(legacyCommandPath), 'build/Open kyrolll MANAGER.command');
+check('no launch app bundle sits in build/', !fs.existsSync(legacyBundlePath), 'build/Open kyrolll MANAGER.app');
 // The command sheet ships as a tracked text file with LF endings and the exact
-// Terminal command to unblock and launch KYROlll MANAGER.
+// Terminal command to unblock and launch kyrolll MANAGER.
 check('DMG command sheet exists', fs.existsSync(commandSheetPath), `build/${commandSheetName}`);
 const commandSheetBytes = fs.existsSync(commandSheetPath) ? fs.readFileSync(commandSheetPath) : null;
 const commandSheet = commandSheetBytes ? commandSheetBytes.toString('utf8') : '';
 check('DMG command sheet uses LF line endings', Boolean(commandSheet) && !commandSheet.includes('\r'));
 // The sheet must carry the exact one-liner, quoted the same way users copy it.
 const exactCommand =
-  'xattr -dr com.apple.quarantine "/Applications/KYROlll"* && open -a "/Applications/KYROlll MANAGER.app"';
+  'xattr -dr com.apple.quarantine "/Applications/kyrolll"* && open -a "/Applications/kyrolll MANAGER.app"';
 check('DMG command sheet contains the exact Terminal command', commandSheet.includes(exactCommand));
-check('DMG command sheet quotes the KYROlll bundle glob', /"\/Applications\/KYROlll"\*/.test(commandSheet));
-check('DMG command sheet opens the app with -a', /open -a "\/Applications\/KYROlll MANAGER\.app"/.test(commandSheet));
+check('DMG command sheet quotes the kyrolll bundle glob', /"\/Applications\/kyrolll"\*/.test(commandSheet));
+check('DMG command sheet opens the app with -a', /open -a "\/Applications\/kyrolll MANAGER\.app"/.test(commandSheet));
 // The sheet is a command card, not a manual: the command sits alone on its own
 // line so selecting that one line copies it byte-for-byte, and arrow cues frame
 // it instead of paragraphs.
@@ -129,7 +129,7 @@ check(
   'DMG command sheet says to paste it in Terminal and press Return',
   /▼\s*PASTE IT IN TERMINAL AND PRESS RETURN/.test(commandSheet)
 );
-check('DMG command sheet states the outcome', /Unblocks and launches KYROlll MANAGER\./.test(commandSheet));
+check('DMG command sheet states the outcome', /Unblocks and launches kyrolll MANAGER\./.test(commandSheet));
 // The long explanation block and the numbered drag/paste steps are gone: the
 // window art already shows the drag, and the sheet only carries the command.
 check(
@@ -219,7 +219,7 @@ if (background) {
 
   // The lockup is the authentic wordmark plus the tracked-out MANAGER, the same
   // mark the app draws in its own header.
-  check('DMG logo draws the KYROlll wordmark', countPixels(150, 350, 44, 80, 400) > 200);
+  check('DMG logo draws the kyrolll wordmark', countPixels(150, 350, 44, 80, 400) > 200);
   check(
     'DMG logo spells out MANAGER beside the wordmark',
     countPixels(360, 500, 44, 80, 400) > 120,
@@ -282,7 +282,7 @@ const installDoc = fs.existsSync(path.join(ROOT, 'docs', 'INSTALL.md'))
   ? fs.readFileSync(path.join(ROOT, 'docs', 'INSTALL.md'), 'utf8')
   : '';
 check('DMG artwork script exists', Boolean(dmgArtwork));
-check('DMG artwork uses the bundled KYROlll wordmark', /kyrolll-wordmark\.(svg|png)/.test(dmgArtwork));
+check('DMG artwork uses the bundled kyrolll wordmark', /kyrolll-wordmark\.(svg|png)/.test(dmgArtwork));
 // The installer art is customer-facing branding, so the internal update
 // generation stays out of it: the footer carries the version only.
 check(
@@ -310,11 +310,11 @@ check(
 );
 check('DMG artwork draws no divider rule', !/\.rule\b/.test(dmgArtwork));
 check('DMG artwork names the command sheet', dmgArtwork.includes('Terminal Fix & Launch.txt'));
-check('DMG artwork names no launch command', !/Open KYROlll MANAGER\.command/.test(dmgArtwork));
+check('DMG artwork names no launch command', !/Open kyrolll MANAGER\.command/.test(dmgArtwork));
 // The installer header is the same lockup as the app header: wordmark plus
 // tracked-out MANAGER, white on black.
 check(
-  'DMG artwork draws the KYROlll MANAGER lockup',
+  'DMG artwork draws the kyrolll MANAGER lockup',
   /class="logo"/.test(dmgArtwork) && dmgArtwork.includes('MANAGER') && /font-weight:\s*700/.test(dmgArtwork)
 );
 check(
@@ -327,7 +327,7 @@ const rendererStyles = fs.existsSync(path.join(ROOT, 'src', 'renderer', 'styles.
   : '';
 const headerLockup = (rendererStyles.match(/\.brand-suffix\s*\{[^}]*\}/) || [''])[0];
 check(
-  'app header draws the same KYROlll MANAGER lockup',
+  'app header draws the same kyrolll MANAGER lockup',
   /font-weight:\s*700/.test(headerLockup) &&
     /letter-spacing:\s*0\.34em/.test(headerLockup) &&
     /color:\s*var\(--muted\)/.test(headerLockup) &&
@@ -341,7 +341,7 @@ check(
 );
 check('DMG artwork caption offers the Terminal command', /Terminal command/.test(dmgArtwork));
 check('DMG artwork caption names the command sheet', /Terminal Fix & Launch\.txt/.test(dmgArtwork));
-check('DMG artwork caption explains the unblock step', /Unblocks and launches KYROlll MANAGER/.test(dmgArtwork));
+check('DMG artwork caption explains the unblock step', /Unblocks and launches kyrolll MANAGER/.test(dmgArtwork));
 check('DMG artwork caption drags the app to Applications', /Drag/.test(dmgArtwork) && /Applications/.test(dmgArtwork));
 check('DMG artwork caption tells users to copy/run the command', /copy\/run/.test(dmgArtwork));
 check('DMG artwork caption does not reference kyrolll.store', !/kyrolll\.store/.test(dmgArtwork));
@@ -353,7 +353,7 @@ check(
   /class="pointer"/.test(dmgArtwork) && /\.pointer-head/.test(dmgArtwork) && /border-left/.test(dmgArtwork)
 );
 check('docs/INSTALL.md points at kyrolll.store for the one-click fix', installDoc.includes('kyrolll.store'));
-check('docs/INSTALL.md no longer offers an in-DMG launcher file', !/Open KYROlll MANAGER\.command/.test(installDoc));
+check('docs/INSTALL.md no longer offers an in-DMG launcher file', !/Open kyrolll MANAGER\.command/.test(installDoc));
 
 console.log('app release automation');
 const bumpPath = path.join(ROOT, 'scripts', 'bump-app-update-number.js');
@@ -623,7 +623,7 @@ check(
 );
 
 console.log('repository catalog');
-const releaseRoot = 'https://github.com/KYROllll/KYROlll-MANAGER/releases/latest/download/';
+const releaseRoot = 'https://github.com/KYROllll/kyrolll-MANAGER/releases/latest/download/';
 const plugin = repositoryNormalized?.plugins?.[0];
 check('catalog.json exists at repo root', Boolean(repositoryNormalized));
 const appDownloads = repositoryNormalized?.app?.downloads || {};
@@ -657,9 +657,9 @@ check(
   'release pages are never treated as installers',
   !isInstallerUrl(repositoryNormalized?.app?.downloadPage) &&
     Object.values(appDownloads).every((download) => isInstallerUrl(download.url)) &&
-    !isInstallerUrl('https://github.com/KYROllll/KYROlll-MANAGER/releases/latest')
+    !isInstallerUrl('https://github.com/KYROllll/kyrolll-MANAGER/releases/latest')
 );
-check('KYROlll SOUL is in repository catalog', plugin?.id === 'kyrolll-soul');
+check('kyrolll SOUL is in repository catalog', plugin?.id === 'kyrolll-soul');
 const repositoryWin = plugin?.downloads.win;
 check(
   'SOUL Windows download, when present, is a compiled package',
@@ -673,7 +673,7 @@ check('Windows VST3 workflow runs on windows-latest', /runs-on:\s*windows-latest
 check('Windows VST3 workflow builds the VST3 payload', /build-plugin-payload\.js/.test(windowsWorkflow));
 check('Windows VST3 workflow uploads the archive artifact', /actions\/upload-artifact/.test(windowsWorkflow));
 const repositoryPackageRoot =
-  'https://raw.githubusercontent.com/KYROllll/KYROlll-MANAGER/main/resources/plugins/';
+  'https://raw.githubusercontent.com/KYROllll/kyrolll-MANAGER/main/resources/plugins/';
 check(
   'SOUL primary downloads are versioned repository packages',
   Object.values(plugin?.downloads || {}).every(

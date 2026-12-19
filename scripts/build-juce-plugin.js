@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Builds the real KYROlll SOUL plug-in from `plugin/`.
+ * Builds the real kyrolll SOUL plug-in from `plugin/`.
  *
  * The sources under plugin/ are the actual JUCE 8 plug-in: the JUCE-free DSP
  * engine in plugin/src/core, the AudioProcessor and faceplate in
@@ -41,8 +41,8 @@ const ARCHITECTURES = process.env.KYROLLL_PLUGIN_ARCHS || (IS_WINDOWS ? 'x64' : 
 const TOOLS_BIN = path.join(TOOLS_DIR, IS_WINDOWS ? 'Scripts' : 'bin');
 const TOOL_SUFFIX = IS_WINDOWS ? '.exe' : '';
 
-const AU_NAME = 'KYROlll: KYROlll SOUL';
-const AU_DESCRIPTION = 'KYROlll SOUL';
+const AU_NAME = 'kyrolll: kyrolll SOUL';
+const AU_DESCRIPTION = 'kyrolll SOUL';
 
 function run(command, args, options = {}) {
   execFileSync(command, args, { stdio: 'inherit', ...options });
@@ -109,7 +109,7 @@ function catalogVersion() {
 }
 
 /** JUCE already writes "Manufacturer: Product" plus the description; force it
- *  so hosts always show a KYROlll folder containing KYROlll SOUL. */
+ *  so hosts always show a kyrolll folder containing kyrolll SOUL. */
 function stampAuNaming(auBundle) {
   const plist = path.join(auBundle, 'Contents', 'Info.plist');
   run('plutil', ['-replace', 'AudioComponents.0.name', '-string', AU_NAME, plist]);
@@ -169,7 +169,7 @@ function buildPlugin({ version = catalogVersion(), formats = DEFAULT_FORMATS, ar
     '-DKYRO_SOUL_FORMATS=' + formats,
     '-DKYRO_SOUL_BUILD_TESTS=ON',
   ];
-  console.log(`Configuring KYROlll SOUL ${version} (${archs})…`);
+  console.log(`Configuring kyrolll SOUL ${version} (${archs})…`);
   run(cmake, configureArgs);
   fs.writeFileSync(stampFile, `${configuration}\n`, 'utf8');
 
@@ -182,8 +182,8 @@ function buildPlugin({ version = catalogVersion(), formats = DEFAULT_FORMATS, ar
 
   // Ninja is a single-config generator, so artefacts land in Release/.
   const releaseDir = path.join(CMAKE_BUILD_DIR, 'KyroSoul_artefacts', 'Release');
-  const au = path.join(releaseDir, 'AU', 'KYROlll SOUL.component');
-  const vst3 = path.join(releaseDir, 'VST3', 'KYROlll SOUL.vst3');
+  const au = path.join(releaseDir, 'AU', 'kyrolll SOUL.component');
+  const vst3 = path.join(releaseDir, 'VST3', 'kyrolll SOUL.vst3');
 
   if (formats.includes('AU')) {
     if (!fs.existsSync(au)) throw new Error(`AU build produced no bundle at ${au}`);
